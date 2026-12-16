@@ -1,0 +1,2 @@
+const e={delimiters:["[[","]]"],template:{el:"#tpl-mail-send"},data(){return{sending:!1,form:{to:"",subject:"Test de messagerie MELODI ERP",text_body:"Ceci est un message de test envoy\xE9 depuis le module melodi_mail.",smtp_id:""}}},computed:{accounts(){return this.$store.state.smtpAccounts||[]}},methods:{async send(){if(this.form.to){this.sending=!0;try{await this.$store.dispatch("sendEmail",this.form)}finally{this.sending=!1}}}},mounted(){this.$store.dispatch("fetchSmtpAccounts")}};export{e as SendTestMailView};
+//# sourceMappingURL=SendTestMailView.js.map

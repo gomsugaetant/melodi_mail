@@ -1,0 +1,13 @@
+{
+  "name": "melodi_mail",
+  "title": "MELODI Mail & SMTP",
+  "version": "1.0.0",
+  "description": "Configuration centralisée des fournisseurs d'e-mails (SMTP Multi-comptes, AWS SES, Postfix), envoi et journalisation des messages.",
+  "author": "BYT3LAB",
+  "category": "communication",
+  "icon": "mail",
+  "depends": [
+    "base"
+  ],
+  "depends_python": []
+}

@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["SendTestMailView.ts"],
+  "sourcesContent": ["// @ts-nocheck\nexport const SendTestMailView = {\n  delimiters: ['[[', ']]'],\n  template: { el: '#tpl-mail-send' },\n  data() {\n    return {\n      sending: false,\n      form: {\n        to: '',\n        subject: 'Test de messagerie MELODI ERP',\n        text_body: 'Ceci est un message de test envoy\u00E9 depuis le module melodi_mail.',\n        smtp_id: '',\n      },\n    };\n  },\n  computed: {\n    accounts() {\n      return this.$store.state.smtpAccounts || [];\n    },\n  },\n  methods: {\n    async send() {\n      if (!this.form.to) return;\n      this.sending = true;\n      try {\n        await this.$store.dispatch('sendEmail', this.form);\n      } finally {\n        this.sending = false;\n      }\n    },\n  },\n  mounted() {\n    this.$store.dispatch('fetchSmtpAccounts');\n  },\n};\n"],
+  "mappings": "AACO,MAAMA,EAAmB,CAC9B,WAAY,CAAC,KAAM,IAAI,EACvB,SAAU,CAAE,GAAI,gBAAiB,EACjC,MAAO,CACL,MAAO,CACL,QAAS,GACT,KAAM,CACJ,GAAI,GACJ,QAAS,gCACT,UAAW,sEACX,QAAS,EACX,CACF,CACF,EACA,SAAU,CACR,UAAW,CACT,OAAO,KAAK,OAAO,MAAM,cAAgB,CAAC,CAC5C,CACF,EACA,QAAS,CACP,MAAM,MAAO,CACX,GAAK,KAAK,KAAK,GACf,MAAK,QAAU,GACf,GAAI,CACF,MAAM,KAAK,OAAO,SAAS,YAAa,KAAK,IAAI,CACnD,QAAE,CACA,KAAK,QAAU,EACjB,EACF,CACF,EACA,SAAU,CACR,KAAK,OAAO,SAAS,mBAAmB,CAC1C,CACF",
+  "names": ["SendTestMailView"]
+}

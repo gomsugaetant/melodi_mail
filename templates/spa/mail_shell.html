@@ -1,0 +1,286 @@
+<link rel="stylesheet" href="/static/base/spa/settings/settings.css">
+
+<div class="container-fluid py-3">
+  <div id="melodi-mail-app">
+    <div class="ds-card p-4 shadow-sm">
+      <div class="ds-skeleton-line mb-3" style="width: 260px; height: 32px;"></div>
+      <div class="ds-skeleton-line mb-2" style="height: 120px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 1. COMPTES SMTP -->
+<template id="tpl-mail-accounts">
+  <div class="mail-accounts-view">
+    <div class="ds-card p-4 shadow-sm mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+        <div>
+          <h4 class="fw-bold mb-1">Comptes SMTP Multi-Serveurs</h4>
+          <p class="text-muted small mb-0">Rotation automatique des serveurs SMTP avec gestion des quotas mensuels.</p>
+        </div>
+        <button type="button" class="ds-btn ds-btn-primary" @click="openNew">+ Ajouter un compte SMTP</button>
+      </div>
+
+      <!-- Formulaire Ajout / Edition -->
+      <form v-if="showForm" @submit.prevent="saveAccount" class="ds-card p-3 mb-4 bg-light border">
+        <h6 class="fw-bold mb-3">[[ form.smtp_id ? 'Modifier le compte SMTP' : 'Nouveau compte SMTP' ]]</h6>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Nom du compte *</label>
+            <input type="text" class="ds-input w-100" v-model="form.name" required placeholder="Ex: Serveur Principal" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">E-mail expéditeur (From) *</label>
+            <input type="email" class="ds-input w-100" v-model="form.from_email" required placeholder="noreply@entreprise.com" />
+          </div>
+          <div class="col-md-5">
+            <label class="form-label fw-semibold">Serveur Hôte SMTP *</label>
+            <input type="text" class="ds-input w-100" v-model="form.host" required placeholder="smtp.gmail.com" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Port</label>
+            <input type="number" class="ds-input w-100" v-model="form.port" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Chiffrement</label>
+            <select class="ds-input w-100" v-model="form.encryption">
+              <option value="tls">STARTTLS (587)</option>
+              <option value="ssl">SSL/TLS (465)</option>
+              <option value="none">Aucun (25)</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Identifiant SMTP</label>
+            <input type="text" class="ds-input w-100" v-model="form.username" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Mot de passe SMTP</label>
+            <input type="password" class="ds-input w-100" v-model="form.password" :placeholder="form.smtp_id ? '(Inchangé si vide)' : ''" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Quota mensuel max</label>
+            <input type="number" class="ds-input w-100" v-model="form.max_per_month" />
+          </div>
+          <div class="col-12">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="smtpActiveSwitch" v-model="form.is_active" />
+              <label class="form-check-label fw-semibold" for="smtpActiveSwitch">Compte actif</label>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="testResult" class="mt-3">
+          <span :class="['ds-badge', testResult.success ? 'ds-badge-success' : 'ds-badge-danger']">
+            [[ testResult.message ]]
+          </span>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+          <button type="button" class="ds-btn ds-btn-outline-secondary" @click="testConnection()" :disabled="testing">
+            <span v-if="testing" class="spinner-border spinner-border-sm me-1"></span>
+            Tester la connexion SMTP
+          </button>
+          <div class="d-flex gap-2">
+            <button type="button" class="ds-btn ds-btn-outline-secondary" @click="cancelForm">Annuler</button>
+            <button type="submit" class="ds-btn ds-btn-primary" :disabled="saving">Enregistrer</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Tableau Comptes SMTP -->
+      <div class="table-responsive">
+        <table class="ds-table table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Compte</th>
+              <th>Serveur & Port</th>
+              <th>Expéditeur</th>
+              <th>Quota Mensuel</th>
+              <th>Statut</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="!accounts.length">
+              <td colspan="6" class="text-center text-muted py-4">Aucun compte SMTP configuré.</td>
+            </tr>
+            <tr v-for="acc in accounts" :key="acc.smtp_id">
+              <td class="fw-bold">[[ acc.name ]]</td>
+              <td class="font-monospace small">[[ acc.host ]]:[[ acc.port ]] ([[ (acc.encryption || 'tls').toUpperCase() ]])</td>
+              <td>[[ acc.from_email ]]</td>
+              <td>[[ acc.sent_this_month ]] / [[ acc.max_per_month ]]</td>
+              <td>
+                <span :class="['ds-badge', acc.is_active ? 'ds-badge-success' : 'ds-badge-secondary']">
+                  [[ acc.is_active ? 'Actif' : 'Inactif' ]]
+                </span>
+              </td>
+              <td class="text-end">
+                <div class="btn-group btn-group-sm">
+                  <button type="button" class="ds-btn ds-btn-sm ds-btn-outline-secondary" @click="testConnection(acc.smtp_id)">Tester</button>
+                  <button type="button" class="ds-btn ds-btn-sm ds-btn-outline-primary" @click="editAccount(acc)">Modifier</button>
+                  <button type="button" class="ds-btn ds-btn-sm ds-btn-outline-danger" @click="deleteAccount(acc.smtp_id)">Supprimer</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- 2. CONFIGURATION GLOBALE -->
+<template id="tpl-mail-config">
+  <div class="mail-config-view">
+    <div class="ds-card p-4 shadow-sm">
+      <div class="mb-4 border-bottom pb-3">
+        <h4 class="fw-bold mb-1">Configuration Globale des Fournisseurs d'E-mails</h4>
+        <p class="text-muted small mb-0">Sélectionnez le moteur d'envoi par défaut utilisé par les modules de l'ERP.</p>
+      </div>
+      <form @submit.prevent="save">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-bold">Fournisseur actif par défaut</label>
+            <select class="ds-input w-100" v-model="form.email_backend">
+              <option value="smtp">SMTP Multi-Comptes (Recommandé)</option>
+              <option value="ses">Amazon Simple Email Service (SES)</option>
+              <option value="postfix">Postfix / Sendmail Local</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-bold">Adresse expéditeur par défaut</label>
+            <input type="email" class="ds-input w-100" v-model="form.default_from" required />
+          </div>
+
+          <div v-if="form.email_backend === 'ses'" class="col-12 mt-3 p-3 bg-light rounded border">
+            <h6 class="fw-bold mb-3">Paramètres AWS SES</h6>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">Région AWS</label>
+                <input type="text" class="ds-input w-100" v-model="form.aws_ses_region" placeholder="us-east-1" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">Access Key ID</label>
+                <input type="text" class="ds-input w-100" v-model="form.aws_ses_access_key_id" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">Secret Access Key</label>
+                <input type="password" class="ds-input w-100" v-model="form.aws_ses_secret_access_key" />
+              </div>
+            </div>
+          </div>
+
+          <div v-if="form.email_backend === 'postfix'" class="col-12 mt-3 p-3 bg-light rounded border">
+            <h6 class="fw-bold mb-3">Paramètres Postfix Local</h6>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Hôte Postfix</label>
+                <input type="text" class="ds-input w-100" v-model="form.postfix_host" />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Port Postfix</label>
+                <input type="number" class="ds-input w-100" v-model="form.postfix_port" />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="d-flex justify-content-end mt-4 pt-3 border-top">
+          <button type="submit" class="ds-btn ds-btn-primary" :disabled="saving">
+            <span v-if="saving" class="spinner-border spinner-border-sm me-1"></span>
+            Enregistrer la configuration
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<!-- 3. ENVOYER / TESTER UN E-MAIL -->
+<template id="tpl-mail-send">
+  <div class="mail-send-view">
+    <div class="ds-card p-4 shadow-sm">
+      <div class="mb-4 border-bottom pb-3">
+        <h4 class="fw-bold mb-1">Envoyer / Tester un E-mail</h4>
+        <p class="text-muted small mb-0">Vérifiez la délivrabilité de vos serveurs configurés en envoyant un e-mail réel.</p>
+      </div>
+      <form @submit.prevent="send">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-bold">Destinataire *</label>
+            <input type="email" class="ds-input w-100" v-model="form.to" required placeholder="destinataire@exemple.com" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-bold">Compte SMTP spécifique (Optionnel)</label>
+            <select class="ds-input w-100" v-model="form.smtp_id">
+              <option value="">-- Sélection automatique (Rotation / Fournisseur par défaut) --</option>
+              <option v-for="acc in accounts" :key="acc.smtp_id" :value="acc.smtp_id">
+                [[ acc.name ]] ([[ acc.from_email ]])
+              </option>
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-bold">Sujet *</label>
+            <input type="text" class="ds-input w-100" v-model="form.subject" required />
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-bold">Contenu du message *</label>
+            <textarea class="ds-input w-100" rows="5" v-model="form.text_body" required></textarea>
+          </div>
+        </div>
+        <div class="d-flex justify-content-end mt-4 pt-3 border-top">
+          <button type="submit" class="ds-btn ds-btn-primary" :disabled="sending">
+            <span v-if="sending" class="spinner-border spinner-border-sm me-1"></span>
+            Envoyer l'e-mail
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<!-- 4. JOURNAL DES ENVOIS -->
+<template id="tpl-mail-logs">
+  <div class="mail-logs-view">
+    <div class="ds-card p-4 shadow-sm">
+      <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+        <div>
+          <h4 class="fw-bold mb-1">Journal des Envois (Logs)</h4>
+          <p class="text-muted small mb-0">Historique des 50 derniers e-mails traités par le système.</p>
+        </div>
+        <button type="button" class="ds-btn ds-btn-outline-secondary" @click="refresh">Actualiser</button>
+      </div>
+      <div class="table-responsive">
+        <table class="ds-table table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Destinataire</th>
+              <th>Sujet</th>
+              <th>Fournisseur / Compte</th>
+              <th>Statut</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="!logs.length">
+              <td colspan="5" class="text-center text-muted py-4">Aucun envoi enregistré pour le moment.</td>
+            </tr>
+            <tr v-for="l in logs" :key="l.log_id">
+              <td class="font-monospace small">[[ l.created_at || '-' ]]</td>
+              <td>[[ l.recipient ]]</td>
+              <td>[[ l.subject ]]</td>
+              <td>[[ l.smtp_account_name || l.provider ]]</td>
+              <td>
+                <span :class="['ds-badge', l.status === 'sent' ? 'ds-badge-success' : 'ds-badge-danger']">
+                  [[ l.status ]]
+                </span>
+                <div v-if="l.error_message" class="text-danger extra-small mt-1">[[ l.error_message ]]</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" src="{{ _url('static', {'module': 'melodi_mail', 'path': ['spa', 'mail', 'app.js']}) }}"></script>

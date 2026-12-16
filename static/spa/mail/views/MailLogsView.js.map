@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["MailLogsView.ts"],
+  "sourcesContent": ["// @ts-nocheck\nexport const MailLogsView = {\n  delimiters: ['[[', ']]'],\n  template: { el: '#tpl-mail-logs' },\n  computed: {\n    logs() {\n      return this.$store.state.logs || [];\n    },\n  },\n  methods: {\n    refresh() {\n      this.$store.dispatch('fetchLogs');\n    },\n  },\n  mounted() {\n    this.$store.dispatch('fetchLogs');\n  },\n};\n"],
+  "mappings": "AACO,MAAMA,EAAe,CAC1B,WAAY,CAAC,KAAM,IAAI,EACvB,SAAU,CAAE,GAAI,gBAAiB,EACjC,SAAU,CACR,MAAO,CACL,OAAO,KAAK,OAAO,MAAM,MAAQ,CAAC,CACpC,CACF,EACA,QAAS,CACP,SAAU,CACR,KAAK,OAAO,SAAS,WAAW,CAClC,CACF,EACA,SAAU,CACR,KAAK,OAAO,SAAS,WAAW,CAClC,CACF",
+  "names": ["MailLogsView"]
+}

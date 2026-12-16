@@ -1,0 +1,8 @@
+{
+  "mail.title": "Messagerie & Serveurs SMTP",
+  "mail.subtitle": "Configurez les fournisseurs d'e-mails, gérez les comptes SMTP et envoyez des messages.",
+  "mail.nav_config": "Configuration Globale",
+  "mail.nav_accounts": "Comptes SMTP",
+  "mail.nav_send": "Envoyer / Tester",
+  "mail.nav_logs": "Journal des envois"
+}

@@ -1,0 +1,8 @@
+{
+  "mail.title": "Email & SMTP Servers",
+  "mail.subtitle": "Configure email providers, manage SMTP accounts, and send test or system emails.",
+  "mail.nav_config": "Global Configuration",
+  "mail.nav_accounts": "SMTP Accounts",
+  "mail.nav_send": "Send / Test",
+  "mail.nav_logs": "Delivery Logs"
+}

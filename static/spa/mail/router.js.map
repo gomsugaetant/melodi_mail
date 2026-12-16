@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["router.ts"],
+  "sourcesContent": ["// @ts-nocheck\nimport { MelodiRouter } from '/static/base/melodiJS/index.js';\nimport { MailConfigView } from './views/MailConfigView.js';\nimport { SmtpAccountsView } from './views/SmtpAccountsView.js';\nimport { SendTestMailView } from './views/SendTestMailView.js';\nimport { MailLogsView } from './views/MailLogsView.js';\n\nexport const router = new MelodiRouter({\n  mode: 'hash',\n  routes: [\n    { path: '/', name: 'mail-root', component: SmtpAccountsView },\n    { path: '/accounts', name: 'mail-accounts', component: SmtpAccountsView },\n    { path: '/config', name: 'mail-config', component: MailConfigView },\n    { path: '/send', name: 'mail-send', component: SendTestMailView },\n    { path: '/logs', name: 'mail-logs', component: MailLogsView },\n    { path: '*', name: 'mail-fallback', component: SmtpAccountsView },\n  ],\n});\n"],
+  "mappings": "AACA,OAAS,gBAAAA,MAAoB,iCAC7B,OAAS,kBAAAC,MAAsB,4BAC/B,OAAS,oBAAAC,MAAwB,8BACjC,OAAS,oBAAAC,MAAwB,8BACjC,OAAS,gBAAAC,MAAoB,0BAEtB,MAAMC,EAAS,IAAIL,EAAa,CACrC,KAAM,OACN,OAAQ,CACN,CAAE,KAAM,IAAK,KAAM,YAAa,UAAWE,CAAiB,EAC5D,CAAE,KAAM,YAAa,KAAM,gBAAiB,UAAWA,CAAiB,EACxE,CAAE,KAAM,UAAW,KAAM,cAAe,UAAWD,CAAe,EAClE,CAAE,KAAM,QAAS,KAAM,YAAa,UAAWE,CAAiB,EAChE,CAAE,KAAM,QAAS,KAAM,YAAa,UAAWC,CAAa,EAC5D,CAAE,KAAM,IAAK,KAAM,gBAAiB,UAAWF,CAAiB,CAClE,CACF,CAAC",
+  "names": ["MelodiRouter", "MailConfigView", "SmtpAccountsView", "SendTestMailView", "MailLogsView", "router"]
+}
