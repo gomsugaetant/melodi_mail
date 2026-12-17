@@ -129,59 +129,23 @@
   </div>
 </template>
 
-<!-- 2. CONFIGURATION GLOBALE -->
+<!-- 2. CONFIGURATION SMTP -->
 <template id="tpl-mail-config">
   <div class="mail-config-view">
-    <div class="ds-card p-4 shadow-sm">
+    <div class="ds-card p-3 p-md-4 shadow-sm">
       <div class="mb-4 border-bottom pb-3">
-        <h4 class="fw-bold mb-1">Configuration Globale des Fournisseurs d'E-mails</h4>
-        <p class="text-muted small mb-0">Sélectionnez le moteur d'envoi par défaut utilisé par les modules de l'ERP.</p>
+        <h4 class="fw-bold mb-1">Paramètres SMTP</h4>
+        <p class="text-muted small mb-0">
+          Définissez l'adresse d'expédition par défaut utilisée lorsque aucun expéditeur n'est précisé.
+          Pour activer ou choisir le fournisseur d'e-mails actif par défaut de l'ERP, rendez-vous dans
+          <a href="/admin/base/settings/#/email">Paramètres → Fournisseurs d'E-mails</a>.
+        </p>
       </div>
       <form @submit.prevent="save">
         <div class="row g-3">
-          <div class="col-md-6">
-            <label class="form-label fw-bold">Fournisseur actif par défaut</label>
-            <select class="ds-input w-100" v-model="form.email_backend">
-              <option value="smtp">SMTP Multi-Comptes (Recommandé)</option>
-              <option value="ses">Amazon Simple Email Service (SES)</option>
-              <option value="postfix">Postfix / Sendmail Local</option>
-            </select>
-          </div>
-          <div class="col-md-6">
+          <div class="col-12 col-md-6">
             <label class="form-label fw-bold">Adresse expéditeur par défaut</label>
-            <input type="email" class="ds-input w-100" v-model="form.default_from" required />
-          </div>
-
-          <div v-if="form.email_backend === 'ses'" class="col-12 mt-3 p-3 bg-light rounded border">
-            <h6 class="fw-bold mb-3">Paramètres AWS SES</h6>
-            <div class="row g-3">
-              <div class="col-md-4">
-                <label class="form-label fw-semibold">Région AWS</label>
-                <input type="text" class="ds-input w-100" v-model="form.aws_ses_region" placeholder="us-east-1" />
-              </div>
-              <div class="col-md-4">
-                <label class="form-label fw-semibold">Access Key ID</label>
-                <input type="text" class="ds-input w-100" v-model="form.aws_ses_access_key_id" />
-              </div>
-              <div class="col-md-4">
-                <label class="form-label fw-semibold">Secret Access Key</label>
-                <input type="password" class="ds-input w-100" v-model="form.aws_ses_secret_access_key" />
-              </div>
-            </div>
-          </div>
-
-          <div v-if="form.email_backend === 'postfix'" class="col-12 mt-3 p-3 bg-light rounded border">
-            <h6 class="fw-bold mb-3">Paramètres Postfix Local</h6>
-            <div class="row g-3">
-              <div class="col-md-6">
-                <label class="form-label fw-semibold">Hôte Postfix</label>
-                <input type="text" class="ds-input w-100" v-model="form.postfix_host" />
-              </div>
-              <div class="col-md-6">
-                <label class="form-label fw-semibold">Port Postfix</label>
-                <input type="number" class="ds-input w-100" v-model="form.postfix_port" />
-              </div>
-            </div>
+            <input type="email" class="ds-input w-100" v-model="form.default_from" required placeholder="noreply@entreprise.com" />
           </div>
         </div>
         <div class="d-flex justify-content-end mt-4 pt-3 border-top">
@@ -212,7 +176,7 @@
           <div class="col-md-6">
             <label class="form-label fw-bold">Compte SMTP spécifique (Optionnel)</label>
             <select class="ds-input w-100" v-model="form.smtp_id">
-              <option value="">-- Sélection automatique (Rotation / Fournisseur par défaut) --</option>
+              <option value="">-- Sélection automatique (Rotation SMTP) --</option>
               <option v-for="acc in accounts" :key="acc.smtp_id" :value="acc.smtp_id">
                 [[ acc.name ]] ([[ acc.from_email ]])
               </option>

@@ -1,7 +1,7 @@
 {
   "mail.title": "Email & SMTP Servers",
-  "mail.subtitle": "Configure email providers, manage SMTP accounts, and send test or system emails.",
-  "mail.nav_config": "Global Configuration",
+  "mail.subtitle": "Configure multi-server SMTP accounts, test delivery, and monitor sent emails.",
+  "mail.nav_config": "SMTP Settings",
   "mail.nav_accounts": "SMTP Accounts",
   "mail.nav_send": "Send / Test",
   "mail.nav_logs": "Delivery Logs"

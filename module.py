@@ -7,7 +7,7 @@ from modules.melodi_mail.services import MailManagerService
 
 
 class MelodiMailModule(ApplicationModule):
-    """Module dédié à la configuration et à l'envoi d'e-mails (SMTP Multi-comptes, AWS SES, Postfix)."""
+    """Module fournisseur d'envoi d'e-mails par SMTP multi-comptes avec rotation et quotas mensuels."""
 
     def __init__(self):
         super().__init__(name="melodi_mail", router_name="melodi_mail")
@@ -15,9 +15,9 @@ class MelodiMailModule(ApplicationModule):
 
     def _get_permissions(self):
         return [
-            Permission(self, "mail:read", description="Consulter la configuration et les journaux d'e-mails"),
-            Permission(self, "mail:write", description="Configurer les serveurs SMTP et fournisseurs d'e-mails"),
-            Permission(self, "mail:send", description="Envoyer des e-mails et messages de test"),
+            Permission(self, "mail:read", description="Consulter les comptes SMTP et les journaux d'e-mails"),
+            Permission(self, "mail:write", description="Configurer les serveurs SMTP"),
+            Permission(self, "mail:send", description="Envoyer des e-mails et messages de test via SMTP"),
         ]
 
     async def run_dev_migrations(self):
@@ -35,8 +35,13 @@ class MelodiMailModule(ApplicationModule):
         if hasattr(self.app, "mail_service") and self.app.mail_service:
             try:
                 self.app.mail_service.register_provider("smtp", self.mail_manager.multi_smtp_provider)
-            except Exception:
-                pass
+            except Exception as exc:
+                if getattr(self.app, "error_tracker", None):
+                    await self.app.error_tracker.capture_exception(
+                        exc,
+                        code="melodi_mail.provider_register_failed",
+                        module_name=self.name,
+                    )
 
         # Enregistrement dans EmailServiceRegistry de façon découplée via integration_with_module
         await self.integration_with_module("base", self._register_with_base_email_registry)

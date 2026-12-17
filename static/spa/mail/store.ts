@@ -24,12 +24,7 @@ function extractList(res: any): any[] {
 export const store = new MelodiStore({
   state: {
     config: {
-      email_backend: 'smtp',
       default_from: 'noreply@melodi.local',
-      aws_ses_region: 'us-east-1',
-      aws_ses_access_key_id: '',
-      postfix_host: 'localhost',
-      postfix_port: 25,
     },
     smtpAccounts: [],
     logs: [],

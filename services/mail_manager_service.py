@@ -98,7 +98,8 @@ class MultiSmtpMailProvider(MailProvider):
             if acc.username and acc.password:
                 server.login(acc.username, acc.password)
 
-            server.send_message(msg)
+            recipients = message.all_recipients if hasattr(message, "all_recipients") and message.all_recipients else None
+            server.send_message(msg, to_addrs=recipients)
             server.quit()
 
         loop = asyncio.get_running_loop()
@@ -123,6 +124,17 @@ class MultiSmtpMailProvider(MailProvider):
                 status="failed",
                 error_message=str(exc),
             )
+            error_tracker = getattr(self.app, "error_tracker", None)
+            if error_tracker:
+                try:
+                    await error_tracker.capture_exception(
+                        exc,
+                        code="melodi_mail.smtp_send_failed",
+                        module_name="melodi_mail",
+                        context={"smtp_id": acc.smtp_id, "encryption": acc.encryption},
+                    )
+                except Exception:
+                    pass
             raise SendException(f"Erreur d'envoi SMTP ({acc.name}): {exc}") from exc
 
     async def send(self, message: MailMessage) -> None:
@@ -157,44 +169,19 @@ class MailManagerService:
 
     async def get_config(self) -> dict:
         from core.utils import get_config_db
-        provider = await get_config_db("email_backend", prefix="melodi_mail", default="smtp", app=self.app)
         default_from = await get_config_db("default_from", prefix="melodi_mail", default="noreply@melodi.local", app=self.app)
-        ses_region = await get_config_db("aws_ses_region", prefix="melodi_mail", default="us-east-1", app=self.app)
-        ses_access_key = await get_config_db("aws_ses_access_key_id", prefix="melodi_mail", default="", app=self.app)
-        postfix_host = await get_config_db("postfix_host", prefix="melodi_mail", default="localhost", app=self.app)
-        postfix_port = await get_config_db("postfix_port", prefix="melodi_mail", default="25", app=self.app)
         return {
-            "email_backend": provider or "smtp",
             "default_from": default_from or "noreply@melodi.local",
-            "aws_ses_region": ses_region or "us-east-1",
-            "aws_ses_access_key_id": ses_access_key or "",
-            "postfix_host": postfix_host or "localhost",
-            "postfix_port": int(postfix_port) if str(postfix_port).isdigit() else 25,
         }
 
     async def save_config(self, data: dict) -> dict:
         from core.utils import save_config_db
         allowed_keys = [
-            "email_backend",
             "default_from",
-            "aws_ses_region",
-            "aws_ses_access_key_id",
-            "aws_ses_secret_access_key",
-            "postfix_host",
-            "postfix_port",
         ]
         for k in allowed_keys:
             if k in data and data[k] is not None:
-                if k == "aws_ses_secret_access_key" and not str(data[k]).strip():
-                    continue
                 await save_config_db(k, str(data[k]).strip(), prefix="melodi_mail", app=self.app)
-
-        if "email_backend" in data and hasattr(self.app, "mail_service") and self.app.mail_service:
-            backend = str(data["email_backend"]).strip().lower()
-            try:
-                self.app.mail_service.set_default_provider(backend)
-            except Exception:
-                pass
 
         return await self.get_config()
 
@@ -217,43 +204,17 @@ class MailManagerService:
             sender=from_addr,
         )
 
-        # Si un compte SMTP spécifique est ciblé
-        if smtp_id:
-            acc = await self.smtp_repo.get_account_by_id(smtp_id)
-            if not acc:
-                return {"success": False, "error": f"Compte SMTP '{smtp_id}' introuvable."}
-            await self.multi_smtp_provider.send_with_account(acc, msg)
-            return {"success": True, "message": f"E-mail envoyé avec succès via '{acc.name}'."}
+        try:
+            # Si un compte SMTP spécifique est ciblé
+            if smtp_id:
+                acc = await self.smtp_repo.get_account_by_id(smtp_id)
+                if not acc:
+                    return {"success": False, "error": f"Compte SMTP '{smtp_id}' introuvable."}
+                await self.multi_smtp_provider.send_with_account(acc, msg)
+                return {"success": True, "message": f"E-mail envoyé avec succès via '{acc.name}'."}
 
-        provider_name = cfg.get("email_backend", "smtp")
-        if provider_name == "smtp":
             await self.multi_smtp_provider.send(msg)
-            return {"success": True, "message": f"E-mail envoyé avec succès à {to}."}
-
-        # Délégation vers MailService du core pour SES / Postfix
-        mail_svc = getattr(self.app, "mail_service", None)
-        if mail_svc:
-            try:
-                await mail_svc.send_async(msg, provider_name=provider_name)
-                recipient_str = ", ".join(msg.to)
-                await self.log_repo.create_log(
-                    recipient=recipient_str,
-                    sender=from_addr,
-                    subject=subject,
-                    provider=provider_name,
-                    status="sent",
-                )
-                return {"success": True, "message": f"E-mail envoyé via '{provider_name}' à {recipient_str}."}
-            except Exception as exc:
-                recipient_str = ", ".join(msg.to)
-                await self.log_repo.create_log(
-                    recipient=recipient_str,
-                    sender=from_addr,
-                    subject=subject,
-                    provider=provider_name,
-                    status="failed",
-                    error_message=str(exc),
-                )
-                return {"success": False, "error": str(exc)}
-
-        return {"success": False, "error": "Service de messagerie indisponible."}
+            recipient_str = ", ".join(msg.to)
+            return {"success": True, "message": f"E-mail envoyé avec succès à {recipient_str}."}
+        except SendException as exc:
+            return {"success": False, "error": str(exc)}

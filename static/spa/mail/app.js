@@ -1,4 +1,4 @@
-import{createApp as o}from"/static/base/melodiJS/index.js";import{router as c}from"./router.js";import{store as i}from"./store.js";function r(t,e="#475569"){if(typeof window._url=="function"){const s=window._url("static_base_icons",{name:t,fill:e});if(s)return s}return`/static_base_icons?name=${encodeURIComponent(t)}&fill=${encodeURIComponent(e)}`}function a(){const t=document.getElementById("melodi-mail-app");if(!t)return;const e=o({delimiters:["[[","]]"],data(){return{currentHash:window.location.hash.replace(/^#\/?/,"")||"accounts"}},methods:{navTo(s){this.currentHash=s,window.location.hash=`#/${s}`},icon(s,n="#475569"){return r(s,n)}},mounted(){const s=()=>{this.currentHash=window.location.hash.replace(/^#\/?/,"")||"accounts"};window.addEventListener("hashchange",s),s(),this.$store.dispatch("fetchAll")},template:`
+import{createApp as c}from"/static/base/melodiJS/index.js";import{router as o}from"./router.js";import{store as i}from"./store.js";function r(t,e="#475569"){if(typeof window._url=="function"){const s=window._url("static_base_icons",{name:t,fill:e});if(s)return s}return`/static_base_icons?name=${encodeURIComponent(t)}&fill=${encodeURIComponent(e)}`}function a(){const t=document.getElementById("melodi-mail-app");if(!t)return;const e=c({delimiters:["[[","]]"],data(){return{currentHash:window.location.hash.replace(/^#\/?/,"")||"accounts"}},methods:{navTo(s){this.currentHash=s,window.location.hash=`#/${s}`},icon(s,n="#475569"){return r(s,n)}},mounted(){const s=()=>{this.currentHash=window.location.hash.replace(/^#\/?/,"")||"accounts"};window.addEventListener("hashchange",s),s(),this.$store.dispatch("fetchAll")},template:`
       <div class="melodi-mail-spa-root">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
           <div>
@@ -6,7 +6,7 @@ import{createApp as o}from"/static/base/melodiJS/index.js";import{router as c}fr
               Messagerie & Serveurs SMTP
             </h2>
             <p class="text-muted small mb-0">
-              Configurez vos comptes SMTP multi-serveurs, le fournisseur d'envoi, testez et suivez vos e-mails.
+              Configurez vos comptes SMTP multi-serveurs, testez la connexion et suivez vos e-mails envoy\xE9s.
             </p>
           </div>
         </div>
@@ -30,7 +30,7 @@ import{createApp as o}from"/static/base/melodiJS/index.js";import{router as c}fr
                 </a>
                 <a href="#/config" class="ds-sidebar-item" :class="{ active: currentHash === 'config' }" @click="navTo('config')">
                   <img :src="icon('tune', '#475569')" class="nav-icon" alt="" />
-                  <span>Configuration Globale</span>
+                  <span>Param\xE8tres SMTP</span>
                 </a>
                 <a href="#/send" class="ds-sidebar-item" :class="{ active: currentHash === 'send' }" @click="navTo('send')">
                   <img :src="icon('send', '#475569')" class="nav-icon" alt="" />
@@ -49,5 +49,5 @@ import{createApp as o}from"/static/base/melodiJS/index.js";import{router as c}fr
           </div>
         </div>
       </div>
-    `});e.use(c),e.use(i),e.mount(t)}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",a):setTimeout(a,0);
+    `});e.use(o),e.use(i),e.mount(t)}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",a):setTimeout(a,0);
 //# sourceMappingURL=app.js.map

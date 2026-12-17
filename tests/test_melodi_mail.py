@@ -154,6 +154,24 @@ class TestMelodiMailModule(unittest.IsolatedAsyncioTestCase):
         self.assertIn('id="tpl-mail-config"', html)
         self.assertIn('id="tpl-mail-send"', html)
         self.assertIn('id="tpl-mail-logs"', html)
+        self.assertNotIn('aws_ses_region', html)
+        self.assertNotIn('postfix_host', html)
+
+    async def test_05_mail_manager_smtp_only_and_send_exception_handling(self):
+        """Vérifie que MailManagerService est strictement SMTP et intercepte SendException."""
+        from core.mail.exceptions import SendException
+        from modules.melodi_mail.services.mail_manager_service import MailManagerService
+
+        svc = MailManagerService(self.module)
+        svc.multi_smtp_provider.send = AsyncMock(side_effect=SendException("Aucun compte SMTP actif"))
+
+        with patch("core.utils.get_config_db", new=AsyncMock(return_value="noreply@melodi.local")):
+            cfg = await svc.get_config()
+            self.assertEqual(cfg, {"default_from": "noreply@melodi.local"})
+
+            res = await svc.send_mail(to="dest@melodi.local", subject="Test", text_body="Bonjour")
+            self.assertFalse(res["success"])
+            self.assertIn("Aucun compte SMTP actif", res["error"])
 
 
 if __name__ == "__main__":

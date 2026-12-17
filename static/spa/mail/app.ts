@@ -47,7 +47,7 @@ function startMailApp() {
               Messagerie & Serveurs SMTP
             </h2>
             <p class="text-muted small mb-0">
-              Configurez vos comptes SMTP multi-serveurs, le fournisseur d'envoi, testez et suivez vos e-mails.
+              Configurez vos comptes SMTP multi-serveurs, testez la connexion et suivez vos e-mails envoyés.
             </p>
           </div>
         </div>
@@ -71,7 +71,7 @@ function startMailApp() {
                 </a>
                 <a href="#/config" class="ds-sidebar-item" :class="{ active: currentHash === 'config' }" @click="navTo('config')">
                   <img :src="icon('tune', '#475569')" class="nav-icon" alt="" />
-                  <span>Configuration Globale</span>
+                  <span>Paramètres SMTP</span>
                 </a>
                 <a href="#/send" class="ds-sidebar-item" :class="{ active: currentHash === 'send' }" @click="navTo('send')">
                   <img :src="icon('send', '#475569')" class="nav-icon" alt="" />
