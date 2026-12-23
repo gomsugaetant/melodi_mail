@@ -1,3 +1,3 @@
-from .smtp_model import SmtpAccountModel, MailLogModel
+from .smtp_model import MailLogModel, MailSuppressionModel, SmtpAccountModel
 
-__all__ = ["SmtpAccountModel", "MailLogModel"]
+__all__ = ["SmtpAccountModel", "MailLogModel", "MailSuppressionModel"]

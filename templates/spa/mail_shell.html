@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="/static/base/spa/settings/settings.css">
+<link rel="stylesheet" href="{{ _url('static', {'module': 'melodi_mail', 'path': ['spa', 'mail', 'mail.css']}) }}">
 
 <div class="container-fluid py-3">
   <div id="melodi-mail-app">
@@ -12,13 +12,19 @@
 <!-- 1. COMPTES SMTP -->
 <template id="tpl-mail-accounts">
   <div class="mail-accounts-view">
-    <div class="ds-card p-4 shadow-sm mb-4">
-      <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+    <div class="ds-card p-3 p-md-4 shadow-sm mb-4">
+      <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-4 border-bottom pb-3">
         <div>
-          <h4 class="fw-bold mb-1">Comptes SMTP Multi-Serveurs</h4>
+          <h2 class="h5 fw-bold mb-1">Comptes SMTP Multi-Serveurs</h2>
           <p class="text-muted small mb-0">Rotation automatique des serveurs SMTP avec gestion des quotas mensuels.</p>
         </div>
-        <button type="button" class="ds-btn ds-btn-primary" @click="openNew">+ Ajouter un compte SMTP</button>
+        <button type="button" class="ds-btn ds-btn-primary ds-btn-sm" @click="openNew">+ Ajouter un compte SMTP</button>
+      </div>
+
+      <!-- Retour de test connexion rapide (visible même hors formulaire) -->
+      <div v-if="testResult && !showForm" :class="['ds-alert', testResult.success ? 'ds-alert-success' : 'ds-alert-danger', 'mb-3 d-flex justify-content-between align-items-center']">
+        <span>[[ testResult.message ]]</span>
+        <button type="button" class="btn-close" aria-label="Fermer" @click="testResult = null"></button>
       </div>
 
       <!-- Formulaire Ajout / Edition -->
@@ -88,35 +94,59 @@
       </form>
 
       <!-- Tableau Comptes SMTP -->
-      <div class="table-responsive">
-        <table class="ds-table table align-middle mb-0">
+      <div class="mail-table-wrapper" tabindex="0" role="region" aria-label="Liste des comptes SMTP configurés">
+        <table class="ds-table mail-smtp-table align-middle">
           <thead>
             <tr>
-              <th>Compte</th>
-              <th>Serveur & Port</th>
-              <th>Expéditeur</th>
-              <th>Quota Mensuel</th>
-              <th>Statut</th>
-              <th class="text-end">Actions</th>
+              <th scope="col">Compte</th>
+              <th scope="col">Serveur & Port</th>
+              <th scope="col">Expéditeur</th>
+              <th scope="col">Quota mensuel</th>
+              <th scope="col">Statut</th>
+              <th scope="col" class="text-end">Actions</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-if="!accounts.length">
-              <td colspan="6" class="text-center text-muted py-4">Aucun compte SMTP configuré.</td>
+            <tr v-if="!accounts.length" class="mail-empty-row">
+              <td colspan="6" class="text-center text-muted py-4">
+                Aucun compte SMTP configuré. Cliquez sur <strong>+ Ajouter un compte SMTP</strong> pour commencer.
+              </td>
             </tr>
             <tr v-for="acc in accounts" :key="acc.smtp_id">
-              <td class="fw-bold">[[ acc.name ]]</td>
-              <td class="font-monospace small">[[ acc.host ]]:[[ acc.port ]] ([[ (acc.encryption || 'tls').toUpperCase() ]])</td>
-              <td>[[ acc.from_email ]]</td>
-              <td>[[ acc.sent_this_month ]] / [[ acc.max_per_month ]]</td>
-              <td>
+              <td data-label="Compte">
+                <div class="mail-account-cell">
+                  <span class="mail-account-avatar" aria-hidden="true">[[ accountInitials(acc.name) ]]</span>
+                  <span class="fw-semibold">[[ acc.name ]]</span>
+                </div>
+              </td>
+              <td data-label="Serveur">
+                <span class="mail-host-pill">
+                  <span>[[ acc.host ]]:[[ acc.port ]]</span>
+                  <span class="mail-proto-tag">[[ (acc.encryption || 'tls').toUpperCase() ]]</span>
+                </span>
+              </td>
+              <td data-label="Expéditeur">
+                <span class="small">[[ acc.from_email ]]</span>
+              </td>
+              <td data-label="Quota mensuel" class="mail-quota-cell">
+                <div class="mail-quota-meta">
+                  <span class="fw-semibold">[[ acc.sent_this_month ]] / [[ acc.max_per_month ]]</span>
+                  <span class="text-muted">[[ quotaPercent(acc) ]]%</span>
+                </div>
+                <div class="mail-quota-track" role="progressbar" :aria-valuenow="quotaPercent(acc)" aria-valuemin="0" aria-valuemax="100">
+                  <div class="mail-quota-fill" :class="quotaBarClass(acc)" :style="{ width: quotaPercent(acc) + '%' }"></div>
+                </div>
+              </td>
+              <td data-label="Statut">
                 <span :class="['ds-badge', acc.is_active ? 'ds-badge-success' : 'ds-badge-secondary']">
                   [[ acc.is_active ? 'Actif' : 'Inactif' ]]
                 </span>
               </td>
-              <td class="text-end">
-                <div class="btn-group btn-group-sm">
-                  <button type="button" class="ds-btn ds-btn-sm ds-btn-outline-secondary" @click="testConnection(acc.smtp_id)">Tester</button>
+              <td data-label="Actions" class="text-end">
+                <div class="mail-actions-group">
+                  <button type="button" class="ds-btn ds-btn-sm ds-btn-outline-secondary" @click="testConnection(acc.smtp_id)" :disabled="testing && testingId === acc.smtp_id">
+                    [[ testing && testingId === acc.smtp_id ? 'Test...' : 'Tester' ]]
+                  </button>
                   <button type="button" class="ds-btn ds-btn-sm ds-btn-outline-primary" @click="editAccount(acc)">Modifier</button>
                   <button type="button" class="ds-btn ds-btn-sm ds-btn-outline-danger" @click="deleteAccount(acc.smtp_id)">Supprimer</button>
                 </div>
@@ -137,8 +167,8 @@
         <h4 class="fw-bold mb-1">Paramètres SMTP</h4>
         <p class="text-muted small mb-0">
           Définissez l'adresse d'expédition par défaut utilisée lorsque aucun expéditeur n'est précisé.
-          Pour activer ou choisir le fournisseur d'e-mails actif par défaut de l'ERP, rendez-vous dans
-          <a href="/admin/base/settings/#/email">Paramètres → Fournisseurs d'E-mails</a>.
+          Pour classer vos fournisseurs d'e-mails et gérer la bascule automatique, rendez-vous dans l'onglet
+          <a href="#/strategy">Stratégie & Providers</a>.
         </p>
       </div>
       <form @submit.prevent="save">
@@ -159,24 +189,68 @@
   </div>
 </template>
 
-<!-- 3. ENVOYER / TESTER UN E-MAIL -->
+<!-- 3. ENVOYER / TESTER UN E-MAIL (SIMPLE & GROUPÉ) -->
 <template id="tpl-mail-send">
   <div class="mail-send-view">
-    <div class="ds-card p-4 shadow-sm">
-      <div class="mb-4 border-bottom pb-3">
-        <h4 class="fw-bold mb-1">Envoyer / Tester un E-mail</h4>
-        <p class="text-muted small mb-0">Vérifiez la délivrabilité de vos serveurs configurés en envoyant un e-mail réel.</p>
+    <div class="ds-card p-3 p-md-4 shadow-sm">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4 border-bottom pb-3">
+        <div>
+          <h2 class="h5 fw-bold mb-1">Envoyer / Tester un E-mail</h2>
+          <p class="text-muted small mb-0">
+            Envoyez un test unitaire ou planifiez un <strong>envoi groupé</strong> (1 e-mail individuel par destinataire via TaskManager).
+          </p>
+        </div>
+        <div class="d-inline-flex gap-2">
+          <button type="button" class="ds-btn ds-btn-sm" :class="mode === 'single' ? 'ds-btn-primary' : 'ds-btn-outline-secondary'" @click="setMode('single')">
+            Envoi simple
+          </button>
+          <button type="button" class="ds-btn ds-btn-sm" :class="mode === 'bulk' ? 'ds-btn-primary' : 'ds-btn-outline-secondary'" @click="setMode('bulk')">
+            Envoi groupé (Bulk)
+          </button>
+        </div>
       </div>
+
+      <!-- Suivi temps réel d'un lot groupé -->
+      <div v-if="activeBatch" class="ds-card p-3 mb-4 border bg-light">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div>
+            <span class="fw-bold">Lot <code>[[ activeBatch.batch_id ]]</code></span>
+            <span class="ds-badge ms-2" :class="activeBatch.done ? 'ds-badge-success' : 'ds-badge-info'">
+              [[ activeBatch.done ? 'Terminé' : 'En cours...' ]]
+            </span>
+          </div>
+          <div class="d-flex align-items-center gap-2 small">
+            <span class="text-success fw-semibold">[[ activeBatch.sent ]] envoyé(s)</span>
+            <span v-if="activeBatch.failed" class="text-danger fw-semibold">· [[ activeBatch.failed ]] échec(s)</span>
+            <span class="text-muted">/ [[ activeBatch.total ]]</span>
+            <button type="button" class="ds-btn ds-btn-sm ds-btn-outline-primary ms-2" @click="openBatchInLogs">
+              Voir dans le journal
+            </button>
+          </div>
+        </div>
+        <div class="mail-quota-track" role="progressbar" :aria-valuenow="activeBatch.progress_pct" aria-valuemin="0" aria-valuemax="100">
+          <div class="mail-quota-fill" :class="activeBatch.failed ? 'is-warn' : ''" :style="{ width: activeBatch.progress_pct + '%' }"></div>
+        </div>
+      </div>
+
       <form @submit.prevent="send">
         <div class="row g-3">
-          <div class="col-md-6">
+          <div v-if="mode === 'single'" class="col-12 col-md-6">
             <label class="form-label fw-bold">Destinataire *</label>
             <input type="email" class="ds-input w-100" v-model="form.to" required placeholder="destinataire@exemple.com" />
           </div>
-          <div class="col-md-6">
+          <div v-else class="col-12 col-md-6">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label fw-bold mb-0">Destinataires (1 par ligne ou séparés par virgule) *</label>
+              <span class="ds-badge ds-badge-info">[[ parsedRecipients.length ]] adresse(s)</span>
+            </div>
+            <textarea class="ds-input w-100 font-monospace small" rows="4" v-model="form.recipients_raw" required placeholder="alice@exemple.com&#10;bob@exemple.com&#10;carol@exemple.com"></textarea>
+            <div class="form-text">Chaque destinataire reçoit un e-mail individuel isolé. Variable disponible : <code>{% raw %}{{email}}{% endraw %}</code>.</div>
+          </div>
+          <div class="col-12 col-md-6">
             <label class="form-label fw-bold">Compte SMTP spécifique (Optionnel)</label>
             <select class="ds-input w-100" v-model="form.smtp_id">
-              <option value="">-- Sélection automatique (Rotation SMTP) --</option>
+              <option value="">-- Stratégie multi-providers (Automatique) --</option>
               <option v-for="acc in accounts" :key="acc.smtp_id" :value="acc.smtp_id">
                 [[ acc.name ]] ([[ acc.from_email ]])
               </option>
@@ -192,9 +266,9 @@
           </div>
         </div>
         <div class="d-flex justify-content-end mt-4 pt-3 border-top">
-          <button type="submit" class="ds-btn ds-btn-primary" :disabled="sending">
+          <button type="submit" class="ds-btn ds-btn-primary" :disabled="sending || (mode === 'bulk' && !parsedRecipients.length)">
             <span v-if="sending" class="spinner-border spinner-border-sm me-1"></span>
-            Envoyer l'e-mail
+            [[ mode === 'bulk' ? ('Planifier l\'envoi groupé (' + parsedRecipients.length + ')') : 'Envoyer l\'e-mail' ]]
           </button>
         </div>
       </form>
@@ -202,42 +276,369 @@
   </div>
 </template>
 
-<!-- 4. JOURNAL DES ENVOIS -->
+<!-- 4. JOURNAL DES ENVOIS & OUTBOX -->
 <template id="tpl-mail-logs">
   <div class="mail-logs-view">
-    <div class="ds-card p-4 shadow-sm">
-      <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+    <div class="ds-card p-3 p-md-4 shadow-sm">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4 border-bottom pb-3">
         <div>
-          <h4 class="fw-bold mb-1">Journal des Envois (Logs)</h4>
-          <p class="text-muted small mb-0">Historique des 50 derniers e-mails traités par le système.</p>
+          <h4 class="fw-bold mb-1">Journal des Envois & File d'attente</h4>
+          <p class="text-muted small mb-0">Suivi en temps réel des e-mails en file (TaskManager), retries automatiques, callbacks d'action et erreurs.</p>
         </div>
-        <button type="button" class="ds-btn ds-btn-outline-secondary" @click="refresh">Actualiser</button>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span v-if="batchFilter" class="ds-badge ds-badge-info d-inline-flex align-items-center gap-1">
+            Lot: <code>[[ batchFilter ]]</code>
+            <button type="button" class="btn-close btn-close-sm" style="font-size: 0.6rem;" aria-label="Retirer filtre lot" @click="clearBatchFilter"></button>
+          </span>
+          <select class="ds-select ds-select-sm" v-model="statusFilter" @change="refresh" style="min-width: 150px;">
+            <option value="">Tous les statuts</option>
+            <option value="queued">En file (queued)</option>
+            <option value="retrying">Nouvel essai (retrying)</option>
+            <option value="sent">Envoyés (sent)</option>
+            <option value="failed">Échecs (failed)</option>
+          </select>
+          <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" @click="refresh">Actualiser</button>
+        </div>
       </div>
       <div class="table-responsive">
-        <table class="ds-table table align-middle mb-0">
+        <table class="ds-table table align-middle mb-0 small">
           <thead>
             <tr>
               <th>Date</th>
               <th>Destinataire</th>
               <th>Sujet</th>
-              <th>Fournisseur / Compte</th>
+              <th>Provider / Callback</th>
               <th>Statut</th>
+              <th class="text-end">Actions</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="!logs.length">
-              <td colspan="5" class="text-center text-muted py-4">Aucun envoi enregistré pour le moment.</td>
+              <td colspan="6" class="text-center text-muted py-4">Aucun envoi enregistré pour le moment.</td>
             </tr>
             <tr v-for="l in logs" :key="l.log_id">
               <td class="font-monospace small">[[ l.created_at || '-' ]]</td>
               <td>[[ l.recipient ]]</td>
               <td>[[ l.subject ]]</td>
-              <td>[[ l.smtp_account_name || l.provider ]]</td>
               <td>
-                <span :class="['ds-badge', l.status === 'sent' ? 'ds-badge-success' : 'ds-badge-danger']">
-                  [[ l.status ]]
+                <div>[[ l.smtp_account_name || l.provider ]]</div>
+                <div v-if="l.batch_id" class="mt-1">
+                  <button type="button" class="ds-badge ds-badge-neutral border-0" style="cursor: pointer; font-size: 0.7rem;" @click="filterByBatch(l.batch_id)">
+                    Lot: [[ l.batch_id ]]
+                  </button>
+                </div>
+                <div v-if="l.callback_module && l.callback_action" class="text-muted mt-1" style="font-size: 0.75rem;">
+                  Callback: <code>[[ l.callback_module ]].[[ l.callback_action ]]</code>
+                  <span v-if="l.callback_status" class="ds-badge ms-1" :class="l.callback_status === 'delivered' ? 'ds-badge-success' : (l.callback_status === 'failed' ? 'ds-badge-danger' : 'ds-badge-neutral')">
+                    [[ l.callback_status ]]
+                  </span>
+                </div>
+              </td>
+              <td>
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                  <span :class="['ds-badge', statusBadgeClass(l.status)]">[[ l.status ]]</span>
+                  <span v-if="l.retry_count > 0" class="ds-badge ds-badge-neutral">essai [[ l.retry_count ]]/[[ l.max_retries ]]</span>
+                </div>
+                <div v-if="l.failure_reason" class="text-danger fw-semibold mt-1" style="font-size: 0.75rem;">[[ l.failure_reason ]]</div>
+                <div v-if="l.error_message" class="text-danger mt-1" style="font-size: 0.75rem;">[[ l.error_message ]]</div>
+              </td>
+              <td class="text-end">
+                <button
+                  v-if="l.can_retry"
+                  type="button"
+                  class="ds-btn ds-btn-outline ds-btn-sm"
+                  :disabled="retryingLogId === l.log_id"
+                  @click="retry(l.log_id)"
+                >
+                  <span v-if="retryingLogId === l.log_id">Relance...</span>
+                  <span v-else>Relancer</span>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- 5. STRATÉGIE & PROVIDERS MULTI-TRANSPORTS -->
+<template id="tpl-mail-strategy">
+  <div class="mail-strategy-view">
+    <div class="ds-card p-3 p-md-4 shadow-sm mb-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4 border-bottom pb-3">
+        <div>
+          <h4 class="fw-bold mb-1">Stratégie d'Envoi & Providers</h4>
+          <p class="text-muted small mb-0">
+            Classez vos comptes SMTP unitaires et providers tiers par ordre de priorité. En cas d'échec imputable au provider, il passe en dernière position et le suivant prend le relais.
+          </p>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="ds-badge ds-badge-info">[[ activeCount ]] dans la stratégie</span>
+          <a href="#/accounts" class="ds-btn ds-btn-primary ds-btn-sm">+ Comptes SMTP</a>
+          <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" @click="refresh">Actualiser</button>
+        </div>
+      </div>
+
+      <!-- Options de stratégie -->
+      <div class="row g-3 mb-4">
+        <div class="col-12 col-md-7">
+          <label class="form-label fw-semibold small mb-1" for="mail-strategy-mode">Mode d'exécution de la file</label>
+          <select id="mail-strategy-mode" class="ds-select w-100" v-model="draftMode" data-testid="select-mail-strategy-mode">
+            <option value="failover_demote">Priorité avec déclassement automatique (recommandé)</option>
+            <option value="failover_static">Priorité stricte (bascule sans réordonner)</option>
+            <option value="round_robin">Répartition cyclique (Round-Robin + déclassement sur erreur)</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-5 d-flex align-items-end">
+          <div class="ds-check-row p-2 px-3 w-100 d-flex align-items-center justify-content-between gap-2">
+            <div>
+              <div class="fw-semibold small">Vérifier le DNS / MX avant envoi</div>
+              <div class="text-muted" style="font-size: 0.75rem;">Détecte les domaines inexistants sans solliciter vos providers (cache 1h).</div>
+            </div>
+            <label class="ds-switch mb-0 flex-shrink-0">
+              <input class="ds-switch-input" type="checkbox" role="switch" v-model="draftCheckDnsMx" />
+              <span class="ds-switch-slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="ds-alert ds-alert-info small mb-4">
+        Protection intelligente : si l'échec provient d'un destinataire invalide/inexistant ou d'une coupure réseau locale, l'envoi s'arrête immédiatement sans déclasser le provider.
+      </div>
+
+      <div v-if="!providers.length" class="text-center py-4 text-muted small">
+        <p class="mb-3">Aucun provider enregistré pour le moment. Ajoutez au moins un compte SMTP dans l'onglet Comptes SMTP.</p>
+        <a href="#/accounts" class="ds-btn ds-btn-primary ds-btn-sm">+ Ajouter un compte SMTP</a>
+      </div>
+
+      <div v-else>
+        <!-- Ordre actif -->
+        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-2">
+          <h6 class="fw-bold mb-0">Ordre de priorité actif (#1 → #N)</h6>
+          <span class="small text-muted">Flèches ou glisser-déposer pour classer vos providers.</span>
+        </div>
+
+        <div v-if="!selectedProviders.length" class="ds-alert ds-alert-warning small mb-4">
+          Aucun fournisseur sélectionné. Ajoutez au moins un provider ci-dessous.
+        </div>
+
+        <div v-else class="d-flex flex-column gap-2 mb-4" data-testid="mail-strategy-list">
+          <div
+            v-for="(p, idx) in selectedProviders"
+            :key="p.id"
+            class="email-strategy-item p-3 border rounded-3"
+            :class="{ 'is-primary': idx === 0, 'is-dragging': draggedId === p.id, 'is-drag-over': dragOverId === p.id }"
+            draggable="true"
+            @dragstart="onDragStart(p.id, $event)"
+            @dragover="onDragOver(p.id, $event)"
+            @dragleave="onDragLeave(p.id)"
+            @drop="onDrop(p.id, $event)"
+            @dragend="onDragEnd"
+          >
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+              <div class="d-flex align-items-start gap-2 gap-md-3 min-w-0">
+                <div class="d-flex align-items-center gap-2 flex-shrink-0 pt-1">
+                  <span class="d-none d-md-inline text-muted" style="cursor: grab;">⋮⋮</span>
+                  <span class="ds-badge" :class="idx === 0 ? 'ds-badge-primary' : 'ds-badge-neutral'">#[[ idx + 1 ]]</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <strong>[[ p.name ]]</strong>
+                    <code class="small">[[ p.id ]]</code>
+                    <span class="ds-badge ds-badge-neutral small">[[ p.module ]]</span>
+                    <span v-if="idx === 0" class="ds-badge ds-badge-primary">Prioritaire</span>
+                    <span v-if="isAccountDisabled(p)" class="ds-badge ds-badge-warning">Compte inactif</span>
+                    <span v-if="quotaPercent(p) !== null" class="ds-badge" :class="quotaPercent(p) >= 95 ? 'ds-badge-danger' : 'ds-badge-neutral'">
+                      Quota [[ p.extra.quota_used ]]/[[ p.extra.quota_max ]]
+                    </span>
+                    <span v-if="p.health && p.health.last_status === 'degraded'" class="ds-badge ds-badge-danger">
+                      Dégradé ([[ p.health.consecutive_failures ]])
+                    </span>
+                    <span v-else-if="p.health && p.health.last_status === 'healthy'" class="ds-badge ds-badge-success">
+                      Sain ([[ p.health.sent_count ]])
+                    </span>
+                  </div>
+                  <p class="small text-muted mb-0">[[ p.description ]]</p>
+                  <div v-if="p.health && p.health.last_error" class="small text-danger mt-1">
+                    [[ formatFailureReason(p.health.last_failure_reason) ]] — [[ p.health.last_error ]]
+                  </div>
+                </div>
+              </div>
+
+              <div class="d-flex flex-wrap align-items-center gap-1 w-100 w-md-auto justify-content-end flex-shrink-0">
+                <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" :disabled="idx === 0" @click="moveUp(idx)" title="Monter">↑</button>
+                <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" :disabled="idx === selectedProviders.length - 1" @click="moveDown(idx)" title="Descendre">↓</button>
+                <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" :disabled="hasValidationError(p)" @click="toggleProviderTest(p)">Tester</button>
+                <button type="button" class="ds-btn ds-btn-outline ds-btn-sm text-danger" :disabled="selectedProviders.length <= 1" @click="removeFromStrategy(p.id)">Retirer</button>
+              </div>
+            </div>
+
+            <!-- Panneau de test direct pour ce provider -->
+            <div v-if="openTestProviderId === p.id" class="mt-3 pt-3 border-top">
+              <div class="row g-2 align-items-end">
+                <div class="col-12 col-sm-8">
+                  <label class="form-label small fw-semibold mb-1">Tester l'envoi direct via ce provider (sans modifier la stratégie)</label>
+                  <input type="email" class="ds-input w-100" v-model="providerTestTo" placeholder="test@exemple.com" />
+                </div>
+                <div class="col-12 col-sm-4 d-flex gap-2">
+                  <button type="button" class="ds-btn ds-btn-primary ds-btn-sm flex-grow-1" :disabled="testingProviderId === p.id || !providerTestTo.trim()" @click="runProviderTest(p)">
+                    <span v-if="testingProviderId === p.id">Envoi...</span>
+                    <span v-else>Envoyer le test</span>
+                  </button>
+                  <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" @click="openTestProviderId = null">✕</button>
+                </div>
+              </div>
+              <div v-if="providerTestResults[p.id]" class="mt-2 p-2 px-3 rounded-2 border small" :class="providerTestResults[p.id].success ? 'border-success text-success' : 'border-danger text-danger'">
+                <span v-if="providerTestResults[p.id].success">
+                  ✓ E-mail envoyé avec succès
+                  <span v-if="providerTestResults[p.id].attempts && providerTestResults[p.id].attempts[0]" class="text-muted ms-1">([[ providerTestResults[p.id].attempts[0].duration_ms ]] ms)</span>
                 </span>
-                <div v-if="l.error_message" class="text-danger extra-small mt-1">[[ l.error_message ]]</div>
+                <span v-else>
+                  ✕ [[ formatFailureReason(providerTestResults[p.id].failure_reason) ]]
+                  <span v-if="providerTestResults[p.id].error_message" class="d-block text-muted mt-1">[[ providerTestResults[p.id].error_message ]]</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barre sauvegarde -->
+        <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-2 p-3 rounded-3 mb-4 bg-light border">
+          <div class="small" :class="hasChanges ? 'text-warning fw-semibold' : 'text-muted'">
+            <span v-if="hasChanges">Modifications non enregistrées dans la stratégie.</span>
+            <span v-else>Stratégie synchronisée avec le moteur d'envoi.</span>
+          </div>
+          <div class="d-flex gap-2 justify-content-end">
+            <button v-if="hasChanges" type="button" class="ds-btn ds-btn-outline ds-btn-sm" @click="resetDraft" :disabled="savingStrategy">Annuler</button>
+            <button type="button" class="ds-btn ds-btn-primary ds-btn-sm" @click="saveStrategy" :disabled="savingStrategy || !draftOrder.length || !hasChanges">
+              <span v-if="savingStrategy">Enregistrement...</span>
+              <span v-else>Enregistrer la stratégie</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Providers disponibles hors stratégie -->
+        <div v-if="availableProviders.length" class="mb-4">
+          <h6 class="fw-bold mb-2">Fournisseurs disponibles (hors stratégie)</h6>
+          <div class="d-flex flex-column gap-2">
+            <div v-for="p in availableProviders" :key="p.id" class="ds-card p-3 border rounded-3">
+              <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+                <div>
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <strong>[[ p.name ]]</strong>
+                    <code class="small">[[ p.id ]]</code>
+                    <span class="ds-badge ds-badge-neutral small">[[ p.module ]]</span>
+                  </div>
+                  <p class="small text-muted mb-0">[[ p.description ]]</p>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 w-100 w-md-auto justify-content-end">
+                  <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" :disabled="hasValidationError(p)" @click="toggleProviderTest(p)">Tester</button>
+                  <button type="button" class="ds-btn ds-btn-primary ds-btn-sm" :disabled="hasValidationError(p)" @click="addToStrategy(p)">+ Ajouter à la stratégie</button>
+                </div>
+              </div>
+              <div v-if="openTestProviderId === p.id" class="mt-3 pt-3 border-top">
+                <div class="row g-2 align-items-end">
+                  <div class="col-12 col-sm-8">
+                    <label class="form-label small fw-semibold mb-1">Tester l'envoi direct via ce provider</label>
+                    <input type="email" class="ds-input w-100" v-model="providerTestTo" placeholder="test@exemple.com" />
+                  </div>
+                  <div class="col-12 col-sm-4 d-flex gap-2">
+                    <button type="button" class="ds-btn ds-btn-primary ds-btn-sm flex-grow-1" :disabled="testingProviderId === p.id || !providerTestTo.trim()" @click="runProviderTest(p)">
+                      <span v-if="testingProviderId === p.id">Envoi...</span>
+                      <span v-else>Envoyer le test</span>
+                    </button>
+                    <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" @click="openTestProviderId = null">✕</button>
+                  </div>
+                </div>
+                <div v-if="providerTestResults[p.id]" class="mt-2 p-2 px-3 rounded-2 border small" :class="providerTestResults[p.id].success ? 'border-success text-success' : 'border-danger text-danger'">
+                  <span v-if="providerTestResults[p.id].success">✓ E-mail envoyé avec succès</span>
+                  <span v-else>✕ [[ formatFailureReason(providerTestResults[p.id].failure_reason) ]] — [[ providerTestResults[p.id].error_message ]]</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Carte Test global / ciblé -->
+    <div v-if="providers.length" class="ds-card p-3 p-md-4 shadow-sm mb-4">
+      <h5 class="fw-bold mb-1">Tester la stratégie d'envoi</h5>
+      <p class="text-muted small mb-3">Testez la stratégie complète (avec bascule/déclassement) ou un provider spécifique déclaré.</p>
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+          <label class="form-label small fw-semibold mb-1">Cible du test</label>
+          <select class="ds-select w-100" v-model="testTargetProvider">
+            <option value="">Stratégie complète (ordre actif)</option>
+            <option v-for="p in providers" :key="p.id" :value="p.id">[[ p.name ]] ([[ p.id ]])</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label small fw-semibold mb-1">Destinataire</label>
+          <input type="email" class="ds-input w-100" v-model="testTo" placeholder="test@exemple.com" />
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label small fw-semibold mb-1">Objet</label>
+          <input type="text" class="ds-input w-100" v-model="testSubject" />
+        </div>
+        <div class="col-12 col-md-2">
+          <button type="button" class="ds-btn ds-btn-primary w-100" :disabled="testingStrategy || !testTo.trim()" @click="runStrategyTest">
+            <span v-if="testingStrategy">Envoi...</span>
+            <span v-else>Lancer</span>
+          </button>
+        </div>
+      </div>
+      <div v-if="testReport" class="mt-3 p-3 rounded-3 border" :class="testReport.success ? 'border-success' : 'border-danger'">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+          <strong :class="testReport.success ? 'text-success' : 'text-danger'">
+            <span v-if="testReport.success">✓ Envoyé via [[ testReport.used_provider ]]</span>
+            <span v-else>✕ Échec — [[ formatFailureReason(testReport.failure_reason) ]]</span>
+          </strong>
+          <span v-if="testReport.is_provider_fault === false" class="ds-badge ds-badge-warning">Non imputable au provider</span>
+          <span v-else-if="testReport.demoted_providers && testReport.demoted_providers.length" class="ds-badge ds-badge-info">Déclassé(s) : [[ testReport.demoted_providers.join(', ') ]]</span>
+        </div>
+        <div v-if="testReport.error_message" class="small text-muted mb-2">[[ testReport.error_message ]]</div>
+        <div v-if="testReport.attempts && testReport.attempts.length" class="d-flex flex-column gap-1">
+          <div v-for="(att, idx) in testReport.attempts" :key="idx" class="small d-flex flex-wrap justify-content-between gap-2 py-1 border-top">
+            <span><strong>#[[ idx + 1 ]] [[ att.provider_id ]]</strong> <span class="text-muted ms-1">([[ att.duration_ms ]] ms)</span></span>
+            <span :class="att.success ? 'text-success fw-semibold' : 'text-danger'">
+              <span v-if="att.success">Succès</span>
+              <span v-else>[[ formatFailureReason(att.failure_reason) ]]<span v-if="att.demoted"> (déplacé en fin de liste)</span></span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Carte Liste anti-rebond -->
+    <div class="ds-card p-3 p-md-4 shadow-sm">
+      <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <h5 class="fw-bold mb-1">Adresses bloquées (Anti-Rebond)</h5>
+          <p class="text-muted small mb-0">Adresses confirmées invalides ou inexistantes bloquées automatiquement pour préserver vos quotas et votre réputation.</p>
+        </div>
+        <span class="ds-badge ds-badge-neutral">[[ suppressions.length ]]</span>
+      </div>
+      <div v-if="!suppressions.length" class="small text-muted py-2">Aucune adresse e-mail bloquée actuellement.</div>
+      <div v-else class="table-responsive">
+        <table class="ds-table table mb-0 small">
+          <thead>
+            <tr>
+              <th>Adresse e-mail</th>
+              <th>Motif</th>
+              <th>Rebonds</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in suppressions" :key="item.email">
+              <td class="font-monospace">[[ item.email ]]</td>
+              <td><span class="ds-badge ds-badge-danger">[[ formatFailureReason(item.reason) ]]</span></td>
+              <td>[[ item.bounce_count ]]</td>
+              <td class="text-end">
+                <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" :disabled="removingSuppressionEmail === item.email" @click="removeSuppression(item.email)">Débloquer</button>
               </td>
             </tr>
           </tbody>

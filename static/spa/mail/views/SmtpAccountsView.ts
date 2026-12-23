@@ -7,6 +7,7 @@ export const SmtpAccountsView = {
       showForm: false,
       saving: false,
       testing: false,
+      testingId: null,
       testResult: null,
       form: {
         smtp_id: '',
@@ -82,14 +83,31 @@ export const SmtpAccountsView = {
       if (!confirm('Supprimer ce compte SMTP ?')) return;
       await this.$store.dispatch('deleteSmtpAccount', smtpId);
     },
+    quotaPercent(acc) {
+      const sent = Number(acc?.sent_this_month || 0);
+      const max = Number(acc?.max_per_month || 0);
+      if (max <= 0) return 0;
+      return Math.min(100, Math.round((sent / max) * 100));
+    },
+    quotaBarClass(acc) {
+      const pct = this.quotaPercent(acc);
+      if (pct >= 90) return 'is-danger';
+      if (pct >= 75) return 'is-warn';
+      return '';
+    },
+    accountInitials(name) {
+      return String(name || 'S').trim().slice(0, 2).toUpperCase();
+    },
     async testConnection(smtpId = null) {
       this.testing = true;
+      this.testingId = smtpId || '__form__';
       this.testResult = null;
       try {
         const payload = smtpId ? { smtp_id: smtpId } : this.form;
         this.testResult = await this.$store.dispatch('testSmtpAccount', payload);
       } finally {
         this.testing = false;
+        this.testingId = null;
       }
     },
   },

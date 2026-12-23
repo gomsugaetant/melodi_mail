@@ -22,6 +22,23 @@ class SmtpRepository(Repository):
             res = await session.execute(stmt)
             return res.scalars().first()
 
+    async def get_account_with_reset(self, smtp_id: str) -> SmtpAccountModel | None:
+        """Retourne un compte SMTP en réinitialisant son compteur si le mois a changé."""
+        current_month = datetime.now().strftime("%Y-%m")
+        async with self.get_session() as session:
+            stmt = select(SmtpAccountModel).filter_by(smtp_id=smtp_id)
+            res = await session.execute(stmt)
+            acc = res.scalars().first()
+            if not acc:
+                return None
+            if acc.last_reset_month != current_month:
+                acc.last_reset_month = current_month
+                acc.sent_this_month = 0
+                session.add(acc)
+                await session.commit()
+                await session.refresh(acc)
+            return acc
+
     async def create_account(self, data: dict) -> SmtpAccountModel:
         async with self.get_session() as session:
             acc = SmtpAccountModel(**data)
@@ -90,7 +107,63 @@ class SmtpRepository(Repository):
 
 
 class MailLogRepository(Repository):
-    """Journalisation et consultation de l'historique d'envoi."""
+    """Journalisation, Outbox asynchrone et consultation de l'historique d'envoi."""
+
+    _schema_verified_engines: set[int] = set()
+
+    async def ensure_schema(self) -> None:
+        """Garantit de manière idempotente la présence des colonnes Outbox & Callback sur ml_mail_logs."""
+        from sqlalchemy import text
+
+        db = getattr(getattr(self, "module", None), "app", None)
+        db = getattr(db, "db", None) if db is not None else getattr(self, "db", None)
+        if db is None:
+            return
+        engine = getattr(db, "engine", None)
+        engine_key = id(engine or db)
+        if engine_key in MailLogRepository._schema_verified_engines:
+            return
+
+        new_cols = [
+            ("failure_reason", "VARCHAR(80)"),
+            ("batch_id", "VARCHAR(64)"),
+            ("task_id", "VARCHAR(120)"),
+            ("text_body", "TEXT"),
+            ("html_body", "TEXT"),
+            ("cc_json", "TEXT"),
+            ("bcc_json", "TEXT"),
+            ("reply_to", "VARCHAR(255)"),
+            ("target_provider", "VARCHAR(120)"),
+            ("retry_count", "INTEGER NOT NULL DEFAULT 0"),
+            ("max_retries", "INTEGER NOT NULL DEFAULT 3"),
+            ("attempts_json", "TEXT"),
+            ("callback_module", "VARCHAR(120)"),
+            ("callback_action", "VARCHAR(120)"),
+            ("callback_context_json", "TEXT"),
+            ("callback_status", "VARCHAR(30)"),
+            ("callback_error", "TEXT"),
+            ("sent_at", "TIMESTAMP"),
+        ]
+        tbl = MailLogModel.__tablename__
+        try:
+            async with self.get_session() as session:
+                bind = session.get_bind()
+                dialect_name = getattr(getattr(bind, "dialect", None), "name", "")
+                if dialect_name == "postgresql":
+                    for col_name, col_def in new_cols:
+                        await session.execute(text(f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS {col_name} {col_def}"))
+                    await session.commit()
+                elif dialect_name == "sqlite":
+                    res = await session.execute(text(f"PRAGMA table_info({tbl})"))
+                    existing = {row[1] for row in res.fetchall()}
+                    if existing:
+                        for col_name, col_def in new_cols:
+                            if col_name not in existing:
+                                await session.execute(text(f"ALTER TABLE {tbl} ADD COLUMN {col_name} {col_def}"))
+                        await session.commit()
+            MailLogRepository._schema_verified_engines.add(engine_key)
+        except Exception:
+            pass
 
     async def create_log(
         self,
@@ -101,10 +174,11 @@ class MailLogRepository(Repository):
         sender: str | None = None,
         smtp_account_name: str | None = None,
         error_message: str | None = None,
+        **extra_fields,
     ) -> MailLogModel:
         async with self.get_session() as session:
             entry = MailLogModel(
-                log_id=f"mlog_{uuid.uuid4().hex[:10]}",
+                log_id=extra_fields.pop("log_id", None) or f"mlog_{uuid.uuid4().hex[:10]}",
                 recipient=recipient,
                 sender=sender,
                 subject=subject,
@@ -112,14 +186,74 @@ class MailLogRepository(Repository):
                 smtp_account_name=smtp_account_name,
                 status=status,
                 error_message=error_message,
+                **{k: v for k, v in extra_fields.items() if hasattr(MailLogModel, k)},
             )
             session.add(entry)
             await session.commit()
             await session.refresh(entry)
             return entry
 
-    async def get_recent_logs(self, limit: int = 50) -> list[MailLogModel]:
+    async def get_log_by_id(self, log_id: str) -> MailLogModel | None:
         async with self.get_session() as session:
-            stmt = select(MailLogModel).order_by(desc(MailLogModel.created_at)).limit(limit)
+            stmt = select(MailLogModel).filter_by(log_id=log_id)
+            res = await session.execute(stmt)
+            return res.scalars().first()
+
+    async def update_log(self, log_id: str, **fields) -> MailLogModel | None:
+        async with self.get_session() as session:
+            stmt = select(MailLogModel).filter_by(log_id=log_id)
+            res = await session.execute(stmt)
+            entry = res.scalars().first()
+            if not entry:
+                return None
+            for k, v in fields.items():
+                if hasattr(entry, k) and k != "log_id":
+                    setattr(entry, k, v)
+            await session.commit()
+            await session.refresh(entry)
+            return entry
+
+    async def get_recent_logs(
+        self,
+        limit: int = 50,
+        status: str | None = None,
+        batch_id: str | None = None,
+    ) -> list[MailLogModel]:
+        async with self.get_session() as session:
+            stmt = select(MailLogModel)
+            if status:
+                stmt = stmt.filter_by(status=status)
+            if batch_id:
+                stmt = stmt.filter_by(batch_id=batch_id)
+            stmt = stmt.order_by(desc(MailLogModel.created_at)).limit(limit)
             res = await session.execute(stmt)
             return list(res.scalars().all())
+
+    async def get_batch_summary(self, batch_id: str) -> dict:
+        """Retourne les compteurs d'avancement d'un lot d'envoi groupé (batch_id)."""
+        from sqlalchemy import func as sa_func
+
+        async with self.get_session() as session:
+            stmt = (
+                select(MailLogModel.status, sa_func.count(MailLogModel.log_id))
+                .where(MailLogModel.batch_id == batch_id)
+                .group_by(MailLogModel.status)
+            )
+            rows = (await session.execute(stmt)).all()
+
+        counts = {"queued": 0, "sending": 0, "retrying": 0, "sent": 0, "failed": 0}
+        for st, cnt in rows:
+            key = str(st or "").lower()
+            if key in counts:
+                counts[key] += int(cnt or 0)
+        total = sum(counts.values())
+        completed = counts["sent"] + counts["failed"]
+        progress_pct = round((completed / total) * 100) if total > 0 else 0
+        return {
+            "batch_id": batch_id,
+            "total": total,
+            **counts,
+            "completed": completed,
+            "done": total > 0 and completed >= total,
+            "progress_pct": progress_pct,
+        }
