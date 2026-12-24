@@ -39,6 +39,22 @@ class MelodiMailModule(ApplicationModule):
 
     async def run_dev_migrations(self):
         from modules.melodi_mail.models import MailLogModel, MailSuppressionModel, SmtpAccountModel
+        from modules.melodi_mail.config import MailTables
+
+        if getattr(self.app, "db", None) is not None and self.app.db.is_postgresql():
+            import importlib
+            from core.db.partitioning import ensure_partitioned_table_pg
+            mig_mod = importlib.import_module(
+                "modules.melodi_mail.migrations.001_partition_mail_logs"
+            )
+            async with self.app.db.get_session() as session:
+                await ensure_partitioned_table_pg(
+                    session,
+                    MailTables.MAIL_LOGS,
+                    mig_mod.MAIL_LOGS_PG_DDL,
+                    index_sqls=mig_mod.MAIL_LOGS_PG_INDEXES,
+                )
+                await session.commit()
 
         await self.app.db.create_all([SmtpAccountModel, MailLogModel, MailSuppressionModel])
 
@@ -58,6 +74,20 @@ class MelodiMailModule(ApplicationModule):
             await self.mail_manager.log_repo.ensure_schema()
         except Exception as exc:
             logger.warning("[melodi_mail] Migration colonnes Outbox ignorée : %s", exc)
+        try:
+            from modules.melodi_mail.config import MailTables
+            self.register_partitioned_table(
+                table_name=MailTables.MAIL_LOGS,
+                column="created_at",
+                interval="monthly",
+                precreate=3,
+                create_default=True,
+                retention_periods=12,
+                retention_action="detach",
+                description="Journal d'audit & Outbox e-mails",
+            )
+        except Exception as exc:
+            logger.debug("[melodi_mail] Déclaration PartitionManager ignorée : %s", exc)
         try:
             from modules.melodi_mail.tasks import register_mail_tasks
 

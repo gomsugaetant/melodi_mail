@@ -60,7 +60,7 @@ class MailLogModel(BaseModel):
     callback_status = Column(String(30), nullable=True)  # pending | delivered | failed
     callback_error = Column(Text, nullable=True)
     sent_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class MailSuppressionModel(BaseModel):
