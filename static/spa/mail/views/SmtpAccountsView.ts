@@ -9,6 +9,8 @@ export const SmtpAccountsView = {
       testing: false,
       testingId: null,
       testResult: null,
+      page: 1,
+      perPage: 20,
       form: {
         smtp_id: '',
         name: '',
@@ -28,8 +30,20 @@ export const SmtpAccountsView = {
     accounts() {
       return this.$store.state.smtpAccounts || [];
     },
+    pagedAccounts() {
+      const list = this.accounts;
+      return (window as any).melodi?.pagination?.slice(list, this.page, this.perPage)
+        ?? list.slice((this.page - 1) * this.perPage, this.page * this.perPage);
+    },
   },
   methods: {
+    onPageChange(page) {
+      this.page = page;
+    },
+    onPerPageChange(perPage) {
+      this.perPage = perPage;
+      this.page = 1;
+    },
     openNew() {
       this.form = {
         smtp_id: '',

@@ -112,7 +112,7 @@
                 Aucun compte SMTP configuré. Cliquez sur <strong>+ Ajouter un compte SMTP</strong> pour commencer.
               </td>
             </tr>
-            <tr v-for="acc in accounts" :key="acc.smtp_id">
+            <tr v-for="acc in pagedAccounts" :key="acc.smtp_id">
               <td data-label="Compte">
                 <div class="mail-account-cell">
                   <span class="mail-account-avatar" aria-hidden="true">[[ accountInitials(acc.name) ]]</span>
@@ -155,6 +155,13 @@
           </tbody>
         </table>
       </div>
+      <ds-pagination
+        :page="page"
+        :per-page="perPage"
+        :total="accounts.length"
+        @page-change="onPageChange($event.detail.page)"
+        @per-page-change="onPerPageChange($event.detail.perPage)"
+      ></ds-pagination>
     </div>
   </div>
 </template>
@@ -316,7 +323,7 @@
             <tr v-if="!logs.length">
               <td colspan="6" class="text-center text-muted py-4">Aucun envoi enregistré pour le moment.</td>
             </tr>
-            <tr v-for="l in logs" :key="l.log_id">
+            <tr v-for="l in pagedLogs" :key="l.log_id">
               <td class="font-monospace small">[[ l.created_at || '-' ]]</td>
               <td>[[ l.recipient ]]</td>
               <td>[[ l.subject ]]</td>
@@ -358,6 +365,13 @@
           </tbody>
         </table>
       </div>
+      <ds-pagination
+        :page="page"
+        :per-page="perPage"
+        :total="logs.length"
+        @page-change="onPageChange($event.detail.page)"
+        @per-page-change="onPerPageChange($event.detail.perPage)"
+      ></ds-pagination>
     </div>
   </div>
 </template>
@@ -424,84 +438,93 @@
           Aucun fournisseur sélectionné. Ajoutez au moins un provider ci-dessous.
         </div>
 
-        <div v-else class="d-flex flex-column gap-2 mb-4" data-testid="mail-strategy-list">
-          <div
-            v-for="(p, idx) in selectedProviders"
-            :key="p.id"
-            class="email-strategy-item p-3 border rounded-3"
-            :class="{ 'is-primary': idx === 0, 'is-dragging': draggedId === p.id, 'is-drag-over': dragOverId === p.id }"
-            draggable="true"
-            @dragstart="onDragStart(p.id, $event)"
-            @dragover="onDragOver(p.id, $event)"
-            @dragleave="onDragLeave(p.id)"
-            @drop="onDrop(p.id, $event)"
-            @dragend="onDragEnd"
-          >
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
-              <div class="d-flex align-items-start gap-2 gap-md-3 min-w-0">
-                <div class="d-flex align-items-center gap-2 flex-shrink-0 pt-1">
-                  <span class="d-none d-md-inline text-muted" style="cursor: grab;">⋮⋮</span>
-                  <span class="ds-badge" :class="idx === 0 ? 'ds-badge-primary' : 'ds-badge-neutral'">#[[ idx + 1 ]]</span>
+        <div v-else class="mb-4">
+          <div class="d-flex flex-column gap-2" data-testid="mail-strategy-list">
+            <div
+              v-for="(p, idx) in pagedSelectedProviders"
+              :key="p.id"
+              class="email-strategy-item p-3 border rounded-3"
+              :class="{ 'is-primary': selectedOffset + idx === 0, 'is-dragging': draggedId === p.id, 'is-drag-over': dragOverId === p.id }"
+              draggable="true"
+              @dragstart="onDragStart(p.id, $event)"
+              @dragover="onDragOver(p.id, $event)"
+              @dragleave="onDragLeave(p.id)"
+              @drop="onDrop(p.id, $event)"
+              @dragend="onDragEnd"
+            >
+              <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+                <div class="d-flex align-items-start gap-2 gap-md-3 min-w-0">
+                  <div class="d-flex align-items-center gap-2 flex-shrink-0 pt-1">
+                    <span class="d-none d-md-inline text-muted" style="cursor: grab;">⋮⋮</span>
+                    <span class="ds-badge" :class="selectedOffset + idx === 0 ? 'ds-badge-primary' : 'ds-badge-neutral'">#[[ selectedOffset + idx + 1 ]]</span>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                      <strong>[[ p.name ]]</strong>
+                      <code class="small">[[ p.id ]]</code>
+                      <span class="ds-badge ds-badge-neutral small">[[ p.module ]]</span>
+                      <span v-if="selectedOffset + idx === 0" class="ds-badge ds-badge-primary">Prioritaire</span>
+                      <span v-if="isAccountDisabled(p)" class="ds-badge ds-badge-warning">Compte inactif</span>
+                      <span v-if="quotaPercent(p) !== null" class="ds-badge" :class="quotaPercent(p) >= 95 ? 'ds-badge-danger' : 'ds-badge-neutral'">
+                        Quota [[ p.extra.quota_used ]]/[[ p.extra.quota_max ]]
+                      </span>
+                      <span v-if="p.health && p.health.last_status === 'degraded'" class="ds-badge ds-badge-danger">
+                        Dégradé ([[ p.health.consecutive_failures ]])
+                      </span>
+                      <span v-else-if="p.health && p.health.last_status === 'healthy'" class="ds-badge ds-badge-success">
+                        Sain ([[ p.health.sent_count ]])
+                      </span>
+                    </div>
+                    <p class="small text-muted mb-0">[[ p.description ]]</p>
+                    <div v-if="p.health && p.health.last_error" class="small text-danger mt-1">
+                      [[ formatFailureReason(p.health.last_failure_reason) ]] — [[ p.health.last_error ]]
+                    </div>
+                  </div>
                 </div>
-                <div class="min-w-0">
-                  <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                    <strong>[[ p.name ]]</strong>
-                    <code class="small">[[ p.id ]]</code>
-                    <span class="ds-badge ds-badge-neutral small">[[ p.module ]]</span>
-                    <span v-if="idx === 0" class="ds-badge ds-badge-primary">Prioritaire</span>
-                    <span v-if="isAccountDisabled(p)" class="ds-badge ds-badge-warning">Compte inactif</span>
-                    <span v-if="quotaPercent(p) !== null" class="ds-badge" :class="quotaPercent(p) >= 95 ? 'ds-badge-danger' : 'ds-badge-neutral'">
-                      Quota [[ p.extra.quota_used ]]/[[ p.extra.quota_max ]]
-                    </span>
-                    <span v-if="p.health && p.health.last_status === 'degraded'" class="ds-badge ds-badge-danger">
-                      Dégradé ([[ p.health.consecutive_failures ]])
-                    </span>
-                    <span v-else-if="p.health && p.health.last_status === 'healthy'" class="ds-badge ds-badge-success">
-                      Sain ([[ p.health.sent_count ]])
-                    </span>
-                  </div>
-                  <p class="small text-muted mb-0">[[ p.description ]]</p>
-                  <div v-if="p.health && p.health.last_error" class="small text-danger mt-1">
-                    [[ formatFailureReason(p.health.last_failure_reason) ]] — [[ p.health.last_error ]]
-                  </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-1 w-100 w-md-auto justify-content-end flex-shrink-0">
+                  <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" :disabled="selectedOffset + idx === 0" @click="moveUp(selectedOffset + idx)" title="Monter">↑</button>
+                  <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" :disabled="selectedOffset + idx === selectedProviders.length - 1" @click="moveDown(selectedOffset + idx)" title="Descendre">↓</button>
+                  <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" :disabled="hasValidationError(p)" @click="toggleProviderTest(p)">Tester</button>
+                  <button type="button" class="ds-btn ds-btn-outline ds-btn-sm text-danger" :disabled="selectedProviders.length <= 1" @click="removeFromStrategy(p.id)">Retirer</button>
                 </div>
               </div>
 
-              <div class="d-flex flex-wrap align-items-center gap-1 w-100 w-md-auto justify-content-end flex-shrink-0">
-                <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" :disabled="idx === 0" @click="moveUp(idx)" title="Monter">↑</button>
-                <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" :disabled="idx === selectedProviders.length - 1" @click="moveDown(idx)" title="Descendre">↓</button>
-                <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" :disabled="hasValidationError(p)" @click="toggleProviderTest(p)">Tester</button>
-                <button type="button" class="ds-btn ds-btn-outline ds-btn-sm text-danger" :disabled="selectedProviders.length <= 1" @click="removeFromStrategy(p.id)">Retirer</button>
-              </div>
-            </div>
-
-            <!-- Panneau de test direct pour ce provider -->
-            <div v-if="openTestProviderId === p.id" class="mt-3 pt-3 border-top">
-              <div class="row g-2 align-items-end">
-                <div class="col-12 col-sm-8">
-                  <label class="form-label small fw-semibold mb-1">Tester l'envoi direct via ce provider (sans modifier la stratégie)</label>
-                  <input type="email" class="ds-input w-100" v-model="providerTestTo" placeholder="test@exemple.com" />
+              <!-- Panneau de test direct pour ce provider -->
+              <div v-if="openTestProviderId === p.id" class="mt-3 pt-3 border-top">
+                <div class="row g-2 align-items-end">
+                  <div class="col-12 col-sm-8">
+                    <label class="form-label small fw-semibold mb-1">Tester l'envoi direct via ce provider (sans modifier la stratégie)</label>
+                    <input type="email" class="ds-input w-100" v-model="providerTestTo" placeholder="test@exemple.com" />
+                  </div>
+                  <div class="col-12 col-sm-4 d-flex gap-2">
+                    <button type="button" class="ds-btn ds-btn-primary ds-btn-sm flex-grow-1" :disabled="testingProviderId === p.id || !providerTestTo.trim()" @click="runProviderTest(p)">
+                      <span v-if="testingProviderId === p.id">Envoi...</span>
+                      <span v-else>Envoyer le test</span>
+                    </button>
+                    <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" @click="openTestProviderId = null">✕</button>
+                  </div>
                 </div>
-                <div class="col-12 col-sm-4 d-flex gap-2">
-                  <button type="button" class="ds-btn ds-btn-primary ds-btn-sm flex-grow-1" :disabled="testingProviderId === p.id || !providerTestTo.trim()" @click="runProviderTest(p)">
-                    <span v-if="testingProviderId === p.id">Envoi...</span>
-                    <span v-else>Envoyer le test</span>
-                  </button>
-                  <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" @click="openTestProviderId = null">✕</button>
+                <div v-if="providerTestResults[p.id]" class="mt-2 p-2 px-3 rounded-2 border small" :class="providerTestResults[p.id].success ? 'border-success text-success' : 'border-danger text-danger'">
+                  <span v-if="providerTestResults[p.id].success">
+                    ✓ E-mail envoyé avec succès
+                    <span v-if="providerTestResults[p.id].attempts && providerTestResults[p.id].attempts[0]" class="text-muted ms-1">([[ providerTestResults[p.id].attempts[0].duration_ms ]] ms)</span>
+                  </span>
+                  <span v-else>
+                    ✕ [[ formatFailureReason(providerTestResults[p.id].failure_reason) ]]
+                    <span v-if="providerTestResults[p.id].error_message" class="d-block text-muted mt-1">[[ providerTestResults[p.id].error_message ]]</span>
+                  </span>
                 </div>
-              </div>
-              <div v-if="providerTestResults[p.id]" class="mt-2 p-2 px-3 rounded-2 border small" :class="providerTestResults[p.id].success ? 'border-success text-success' : 'border-danger text-danger'">
-                <span v-if="providerTestResults[p.id].success">
-                  ✓ E-mail envoyé avec succès
-                  <span v-if="providerTestResults[p.id].attempts && providerTestResults[p.id].attempts[0]" class="text-muted ms-1">([[ providerTestResults[p.id].attempts[0].duration_ms ]] ms)</span>
-                </span>
-                <span v-else>
-                  ✕ [[ formatFailureReason(providerTestResults[p.id].failure_reason) ]]
-                  <span v-if="providerTestResults[p.id].error_message" class="d-block text-muted mt-1">[[ providerTestResults[p.id].error_message ]]</span>
-                </span>
               </div>
             </div>
           </div>
+          <ds-pagination
+            :page="selectedPage"
+            :per-page="selectedPerPage"
+            :total="selectedProviders.length"
+            @page-change="onSelectedPageChange($event.detail.page)"
+            @per-page-change="onSelectedPerPageChange($event.detail.perPage)"
+          ></ds-pagination>
         </div>
 
         <!-- Barre sauvegarde -->
@@ -523,7 +546,7 @@
         <div v-if="availableProviders.length" class="mb-4">
           <h6 class="fw-bold mb-2">Fournisseurs disponibles (hors stratégie)</h6>
           <div class="d-flex flex-column gap-2">
-            <div v-for="p in availableProviders" :key="p.id" class="ds-card p-3 border rounded-3">
+            <div v-for="p in pagedAvailableProviders" :key="p.id" class="ds-card p-3 border rounded-3">
               <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
                 <div>
                   <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
@@ -559,6 +582,13 @@
               </div>
             </div>
           </div>
+          <ds-pagination
+            :page="availablePage"
+            :per-page="availablePerPage"
+            :total="availableProviders.length"
+            @page-change="onAvailablePageChange($event.detail.page)"
+            @per-page-change="onAvailablePerPageChange($event.detail.perPage)"
+          ></ds-pagination>
         </div>
       </div>
     </div>
@@ -622,27 +652,36 @@
         <span class="ds-badge ds-badge-neutral">[[ suppressions.length ]]</span>
       </div>
       <div v-if="!suppressions.length" class="small text-muted py-2">Aucune adresse e-mail bloquée actuellement.</div>
-      <div v-else class="table-responsive">
-        <table class="ds-table table mb-0 small">
-          <thead>
-            <tr>
-              <th>Adresse e-mail</th>
-              <th>Motif</th>
-              <th>Rebonds</th>
-              <th class="text-end">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in suppressions" :key="item.email">
-              <td class="font-monospace">[[ item.email ]]</td>
-              <td><span class="ds-badge ds-badge-danger">[[ formatFailureReason(item.reason) ]]</span></td>
-              <td>[[ item.bounce_count ]]</td>
-              <td class="text-end">
-                <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" :disabled="removingSuppressionEmail === item.email" @click="removeSuppression(item.email)">Débloquer</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div v-else>
+        <div class="table-responsive">
+          <table class="ds-table table mb-0 small">
+            <thead>
+              <tr>
+                <th>Adresse e-mail</th>
+                <th>Motif</th>
+                <th>Rebonds</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in pagedSuppressions" :key="item.email">
+                <td class="font-monospace">[[ item.email ]]</td>
+                <td><span class="ds-badge ds-badge-danger">[[ formatFailureReason(item.reason) ]]</span></td>
+                <td>[[ item.bounce_count ]]</td>
+                <td class="text-end">
+                  <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" :disabled="removingSuppressionEmail === item.email" @click="removeSuppression(item.email)">Débloquer</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ds-pagination
+          :page="suppressionsPage"
+          :per-page="suppressionsPerPage"
+          :total="suppressions.length"
+          @page-change="onSuppressionsPageChange($event.detail.page)"
+          @per-page-change="onSuppressionsPerPageChange($event.detail.perPage)"
+        ></ds-pagination>
       </div>
     </div>
   </div>

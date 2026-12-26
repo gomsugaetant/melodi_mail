@@ -19,6 +19,12 @@ export const MailStrategyView = {
       providerTestTo: '',
       testingProviderId: null,
       providerTestResults: {},
+      selectedPage: 1,
+      selectedPerPage: 20,
+      availablePage: 1,
+      availablePerPage: 20,
+      suppressionsPage: 1,
+      suppressionsPerPage: 20,
     };
   },
   computed: {
@@ -44,12 +50,30 @@ export const MailStrategyView = {
     selectedProviders() {
       return this.draftOrder.map((id) => this.providerMap[id]).filter(Boolean);
     },
+    selectedOffset() {
+      return Math.max(0, (this.selectedPage - 1) * this.selectedPerPage);
+    },
+    pagedSelectedProviders() {
+      const list = this.selectedProviders;
+      return (window as any).melodi?.pagination?.slice(list, this.selectedPage, this.selectedPerPage)
+        ?? list.slice((this.selectedPage - 1) * this.selectedPerPage, this.selectedPage * this.selectedPerPage);
+    },
     availableProviders() {
       const selectedSet = new Set(this.draftOrder);
       return this.providers.filter((p) => !selectedSet.has(p.id));
     },
+    pagedAvailableProviders() {
+      const list = this.availableProviders;
+      return (window as any).melodi?.pagination?.slice(list, this.availablePage, this.availablePerPage)
+        ?? list.slice((this.availablePage - 1) * this.availablePerPage, this.availablePage * this.availablePerPage);
+    },
     suppressions() {
       return this.$store.state.suppressions || [];
+    },
+    pagedSuppressions() {
+      const list = this.suppressions;
+      return (window as any).melodi?.pagination?.slice(list, this.suppressionsPage, this.suppressionsPerPage)
+        ?? list.slice((this.suppressionsPage - 1) * this.suppressionsPerPage, this.suppressionsPage * this.suppressionsPerPage);
     },
     testReport() {
       return this.$store.state.testReport || null;
@@ -86,6 +110,27 @@ export const MailStrategyView = {
     },
     resetDraft() {
       this.syncDraftFromStore();
+    },
+    onSelectedPageChange(page) {
+      this.selectedPage = page;
+    },
+    onSelectedPerPageChange(perPage) {
+      this.selectedPerPage = perPage;
+      this.selectedPage = 1;
+    },
+    onAvailablePageChange(page) {
+      this.availablePage = page;
+    },
+    onAvailablePerPageChange(perPage) {
+      this.availablePerPage = perPage;
+      this.availablePage = 1;
+    },
+    onSuppressionsPageChange(page) {
+      this.suppressionsPage = page;
+    },
+    onSuppressionsPerPageChange(perPage) {
+      this.suppressionsPerPage = perPage;
+      this.suppressionsPage = 1;
     },
     addToStrategy(provider) {
       if (this.hasValidationError(provider)) return;

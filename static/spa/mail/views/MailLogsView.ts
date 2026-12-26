@@ -7,15 +7,30 @@ export const MailLogsView = {
       statusFilter: '',
       batchFilter: '',
       retryingLogId: null,
+      page: 1,
+      perPage: 20,
     };
   },
   computed: {
     logs() {
       return this.$store.state.logs || [];
     },
+    pagedLogs() {
+      const list = this.logs;
+      return (window as any).melodi?.pagination?.slice(list, this.page, this.perPage)
+        ?? list.slice((this.page - 1) * this.perPage, this.page * this.perPage);
+    },
   },
   methods: {
+    onPageChange(page) {
+      this.page = page;
+    },
+    onPerPageChange(perPage) {
+      this.perPage = perPage;
+      this.page = 1;
+    },
     refresh() {
+      this.page = 1;
       this.$store.dispatch('fetchLogs', {
         status: this.statusFilter,
         batchId: this.batchFilter,
@@ -23,10 +38,12 @@ export const MailLogsView = {
     },
     filterByBatch(batchId) {
       this.batchFilter = batchId || '';
+      this.page = 1;
       this.refresh();
     },
     clearBatchFilter() {
       this.batchFilter = '';
+      this.page = 1;
       this.refresh();
     },
     async retry(logId) {
