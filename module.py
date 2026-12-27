@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from core.module import ApplicationModule, Permission
+from core.module import ApplicationModule, Perm
 from modules.melodi_mail.controllers.api import MailAPIController
 from modules.melodi_mail.controllers.web import MailWebController
 from modules.melodi_mail.engine import MailService
@@ -30,12 +30,11 @@ class MelodiMailModule(ApplicationModule):
         self.mail_manager: MailManagerService | None = None
         self.deliverability_service: MailDeliverabilityService | None = None
 
-    def _get_permissions(self):
-        return [
-            Permission(self, "mail:read", description="Consulter les comptes SMTP, la stratégie, les fournisseurs et les journaux d'e-mails"),
-            Permission(self, "mail:write", description="Configurer les serveurs SMTP, la stratégie d'envoi et la liste anti-rebond"),
-            Permission(self, "mail:send", description="Envoyer des e-mails et tester les fournisseurs"),
-        ]
+    permissions = [
+        Perm("mail:read", description="Consulter les comptes SMTP, la stratégie, les fournisseurs et les journaux d'e-mails"),
+        Perm("mail:write", description="Configurer les serveurs SMTP, la stratégie d'envoi et la liste anti-rebond"),
+        Perm("mail:send", description="Envoyer des e-mails et tester les fournisseurs"),
+    ]
 
     async def run_dev_migrations(self):
         from modules.melodi_mail.models import MailLogModel, MailSuppressionModel, SmtpAccountModel
@@ -62,7 +61,6 @@ class MelodiMailModule(ApplicationModule):
         if getattr(getattr(self.app, "server", None), "app", None) and self.app.server.app.debug:
             await self.run_dev_migrations()
 
-        self.permissions = self._get_permissions()
         self.mail_service = MailService(app=self.app)
         self.app.mail_service = self.mail_service
         self.app.email_manager = self.mail_service

@@ -216,3 +216,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Compiled frontend assets (generated from .ts / .scss)
+static/**/*.js
+static/**/*.css
+!static/**/libs/**
+!static/**/lib/**
+!static/**/vendor/**
+!static/**/vendors/**

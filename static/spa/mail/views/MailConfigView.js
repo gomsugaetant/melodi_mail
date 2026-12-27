@@ -1,2 +1,0 @@
-const e={delimiters:["[[","]]"],template:{el:"#tpl-mail-config"},data(){return{saving:!1,form:{default_from:"noreply@melodi.local"}}},computed:{config(){return this.$store.state.config||{}}},watch:{config:{immediate:!0,handler(t){t&&(this.form.default_from=t.default_from||"noreply@melodi.local")}}},methods:{async save(){this.saving=!0;try{await this.$store.dispatch("saveConfig",this.form)}finally{this.saving=!1}}},mounted(){this.$store.dispatch("fetchConfig")}};export{e as MailConfigView};
-//# sourceMappingURL=MailConfigView.js.map
