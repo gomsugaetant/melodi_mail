@@ -84,7 +84,7 @@ function startMailApp() {
             </div>
           </div>
           <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="ds-btn ds-btn-outline-secondary ds-btn-sm" @click="$store.dispatch('fetchAll')">
+            <button type="button" class="ds-btn ds-btn-gray ds-btn-sm" @click="$store.dispatch('fetchAll')">
               Actualiser
             </button>
             <button type="button" class="ds-btn ds-btn-primary ds-btn-sm" @click="navTo('send')">

@@ -82,12 +82,12 @@
         </div>
 
         <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
-          <button type="button" class="ds-btn ds-btn-outline-secondary" @click="testConnection()" :disabled="testing">
+          <button type="button" class="ds-btn ds-btn-gray" @click="testConnection()" :disabled="testing">
             <span v-if="testing" class="spinner-border spinner-border-sm me-1"></span>
             Tester la connexion SMTP
           </button>
           <div class="d-flex gap-2">
-            <button type="button" class="ds-btn ds-btn-outline-secondary" @click="cancelForm">Annuler</button>
+            <button type="button" class="ds-btn ds-btn-gray" @click="cancelForm">Annuler</button>
             <button type="submit" class="ds-btn ds-btn-primary" :disabled="saving">Enregistrer</button>
           </div>
         </div>
@@ -144,11 +144,11 @@
               </td>
               <td data-label="Actions" class="text-end">
                 <div class="mail-actions-group">
-                  <button type="button" class="ds-btn ds-btn-sm ds-btn-outline-secondary" @click="testConnection(acc.smtp_id)" :disabled="testing && testingId === acc.smtp_id">
+                  <button type="button" class="ds-btn ds-btn-sm ds-btn-gray" @click="testConnection(acc.smtp_id)" :disabled="testing && testingId === acc.smtp_id">
                     [[ testing && testingId === acc.smtp_id ? 'Test...' : 'Tester' ]]
                   </button>
-                  <button type="button" class="ds-btn ds-btn-sm ds-btn-outline-primary" @click="editAccount(acc)">Modifier</button>
-                  <button type="button" class="ds-btn ds-btn-sm ds-btn-outline-danger" @click="deleteAccount(acc.smtp_id)">Supprimer</button>
+                  <button type="button" class="ds-btn ds-btn-sm ds-btn-tinted" @click="editAccount(acc)">Modifier</button>
+                  <button type="button" class="ds-btn ds-btn-sm ds-btn-danger-tinted" @click="deleteAccount(acc.smtp_id)">Supprimer</button>
                 </div>
               </td>
             </tr>
@@ -208,10 +208,10 @@
           </p>
         </div>
         <div class="d-inline-flex gap-2">
-          <button type="button" class="ds-btn ds-btn-sm" :class="mode === 'single' ? 'ds-btn-primary' : 'ds-btn-outline-secondary'" @click="setMode('single')">
+          <button type="button" class="ds-btn ds-btn-sm" :class="mode === 'single' ? 'ds-btn-primary' : 'ds-btn-gray'" @click="setMode('single')">
             Envoi simple
           </button>
-          <button type="button" class="ds-btn ds-btn-sm" :class="mode === 'bulk' ? 'ds-btn-primary' : 'ds-btn-outline-secondary'" @click="setMode('bulk')">
+          <button type="button" class="ds-btn ds-btn-sm" :class="mode === 'bulk' ? 'ds-btn-primary' : 'ds-btn-gray'" @click="setMode('bulk')">
             Envoi groupé (Bulk)
           </button>
         </div>
@@ -230,7 +230,7 @@
             <span class="text-success fw-semibold">[[ activeBatch.sent ]] envoyé(s)</span>
             <span v-if="activeBatch.failed" class="text-danger fw-semibold">· [[ activeBatch.failed ]] échec(s)</span>
             <span class="text-muted">/ [[ activeBatch.total ]]</span>
-            <button type="button" class="ds-btn ds-btn-sm ds-btn-outline-primary ms-2" @click="openBatchInLogs">
+            <button type="button" class="ds-btn ds-btn-sm ds-btn-tinted ms-2" @click="openBatchInLogs">
               Voir dans le journal
             </button>
           </div>
